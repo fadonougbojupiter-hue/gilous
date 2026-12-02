@@ -4,7 +4,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 
 ## État courant
 - **Lot actif** : Lot A (Phases 0, 1, 2)
-- **Phase en cours** : Phase 0 — Initialisation & prototypes de risque
+- **Phase en cours** : Phase 1 — `gilous_engine`, `rules_config.dart` et tests unitaires
+- **Dernière phase terminée** : Phase 0 (tag `phase-0`, 4/4 tests verts dans `gilous_net`)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web (Chrome, Edge) : disponible (OK)
@@ -29,10 +30,12 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ## Feuille de route par lots et phases
 
 ### Lot A — Fondations, moteur et dictionnaire (Phases 0, 1, 2)
-- [ ] **Phase 0 : Prototypes de risque & matrice de compatibilité**
-  - Initialisation monorepo (`packages/` + `apps/`) et protocole partagé JSON.
-  - Prototype / vérification serveur WebSocket local (`dart:io` + `shelf` / `web_socket_channel`) + serveur HTTP local invité Web.
-  - Vérification faisabilité mDNS (`nsd`) et BLE (`flutter_blue_plus` + GATT hôte) selon la matrice section 8 ; documentation des limites et tests matériels requis.
+- [x] **Phase 0 : Prototypes de risque & matrice de compatibilité**
+  - Monorepo créé (`packages/` + `apps/gilous_app`) et protocole JSON partagé (`ProtocolMessage`, `RoomCodeGenerator`).
+  - Prototype serveur HTTP + WebSocket local (`LocalWifiHost` + `WsGameTransport`) validé par test d'intégration boucle locale.
+  - Prototype fragmentation/réassemblage BLE GATT (`BleChunker`/`BleReassembler`) validé pour MTU 23.
+  - Dépendances vérifiées sur pub.dev : `nsd` (5.0.1 : iOS/macOS/Android/Windows), `flutter_blue_plus` (2.3.16 : iOS/Web/Linux/macOS/Android/Windows), `ble_peripheral` (2.4.0 : iOS/macOS/Android/Windows).
+  - Matrice section 8 confirmée : tests BLE réels, mDNS LAN réel et builds iOS/macOS/Android/Windows marqués « à vérifier par le propriétaire » faute de matériel/SDK sur ce poste.
   - Tag Git : `phase-0`.
 - [ ] **Phase 1 : `gilous_engine`, `rules_config.dart` et tests unitaires**
   - `RulesConfig` complet (Annexe A).

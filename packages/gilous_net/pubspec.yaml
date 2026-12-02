@@ -1,0 +1,14 @@
+name: gilous_net
+description: Protocole JSON, interface GameTransport et prototypes reseau/BLE pour A A Z GILOUS.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  web_socket_channel: ^3.0.1
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

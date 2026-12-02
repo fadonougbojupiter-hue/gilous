@@ -1,0 +1,23 @@
+name: gilous_server
+description: Serveur WebSocket arbitre pour le mode Internet d'A A Z GILOUS.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  gilous_engine:
+    path: ../gilous_engine
+  gilous_dict:
+    path: ../gilous_dict
+  gilous_net:
+    path: ../gilous_net
+  shelf: ^1.4.2
+  shelf_web_socket: ^3.0.0
+  web_socket_channel: ^3.0.1
+
+dev_dependencies:
+  http: ^1.2.2
+  lints: ^5.0.0
+  test: ^1.25.0
