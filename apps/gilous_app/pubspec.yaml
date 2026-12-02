@@ -30,11 +30,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.1.0
-
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
+  flutter_riverpod: ^2.6.1
   cupertino_icons: ^1.0.8
+  gilous_engine:
+    path: ../../packages/gilous_engine
+  gilous_dict:
+    path: ../../packages/gilous_dict
+  gilous_net:
+    path: ../../packages/gilous_net
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +60,21 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - packages/gilous_dict/assets/fr_words_1_9.txt.gz
+    - packages/gilous_dict/assets/fr_tiebreak.txt.gz
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Variable.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

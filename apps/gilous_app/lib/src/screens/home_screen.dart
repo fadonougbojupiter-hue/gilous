@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/app_state.dart';
+import '../theme/gilous_theme.dart';
+import '../widgets/responsive_scaffold.dart';
+import 'history_screen.dart';
+import 'profile_screen.dart';
+import 'settings_screen.dart';
+import 'setup_match_screen.dart';
+
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(profileProvider);
+    final dictAsync = ref.watch(dictionaryProvider);
+    final avatar = avatarById(profile.avatarId);
+
+    return Scaffold(
+      body: ResponsiveBody(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                _StatusBadge(dictAsync: dictAsync),
+                InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ProfileScreen(),
+                    ),
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: GilousColors.indigoCard,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor: avatar.color.withValues(alpha: 0.22),
+                          child: Icon(avatar.icon, size: 16, color: avatar.color),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          profile.pseudo,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Center(
+              child: Column(
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GilousColors.creamTile,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: GilousColors.creamBorder,
+                        width: 2,
+                      ),
+                    ),
+                    child: const Text(
+                      'A À Z',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 28,
+                        color: GilousColors.indigoDeep,
+                        letterSpacing: 3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'GILOUS',
+                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                          fontSize: 40,
+                          letterSpacing: 4,
+                          color: GilousColors.lemonAccent,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    '9 lettres · 3 minutes · 2 joueurs',
+                    style: TextStyle(
+                      color: GilousColors.textMuted,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            ElevatedButton.icon(
+              key: const Key('btn_create_match'),
+              onPressed: dictAsync.hasValue
+                  ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SetupMatchScreen(initialJoinTab: false),
+                        ),
+                      )
+                  : null,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Créer une partie'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('btn_join_match'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GilousColors.textLight,
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SetupMatchScreen(initialJoinTab: true),
+                ),
+              ),
+              icon: const Icon(Icons.group_add_rounded),
+              label: const Text('Rejoindre'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('btn_history'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GilousColors.textLight,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HistoryScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.history_rounded),
+                    label: const Text('Historique'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('btn_settings'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GilousColors.textLight,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.2),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.settings_rounded),
+                    label: const Text('Paramètres'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.dictAsync});
+
+  final AsyncValue<Object> dictAsync;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = dictAsync.hasValue;
+    final hasError = dictAsync.hasError;
+    final color = hasError
+        ? GilousColors.penaltyRed
+        : (ready ? GilousColors.successGreen : GilousColors.lemonAccent);
+    final label = hasError
+        ? 'Erreur dico'
+        : (ready ? 'Prêt (hors ligne)' : 'Chargement dico...');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            ready ? Icons.check_circle_rounded : Icons.sync_rounded,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

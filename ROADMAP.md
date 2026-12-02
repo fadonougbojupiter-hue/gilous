@@ -4,8 +4,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 
 ## État courant
 - **Lot actif** : Lot B (Phases 3, 4)
-- **Phase en cours** : Phase 3 — Interface Flutter, mode « 2 joueurs sur un appareil »
-- **Dernière phase terminée** : Phase 2 (tag `phase-2`, fin du Lot A) — Non-régression Lot A verte (18/18 tests sur `gilous_net`, `gilous_engine`, `gilous_dict`)
+- **Phase en cours** : Phase 4 — Mode Internet : serveur, salles, reconnexion
+- **Dernière phase terminée** : Phase 3 (tag `phase-3`, parcours complet 2 joueurs sur un appareil testé dans `gilous_app`)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web (Chrome, Edge) : disponible (OK)
@@ -50,9 +50,10 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Tag Git : `phase-2`.
 
 ### Lot B — Jeu jouable localement et en ligne (Phases 3, 4)
-- [ ] **Phase 3 : Interface Flutter, mode « 2 joueurs sur un appareil »**
-  - `gilous_app` (Riverpod, identité visuelle indigo/crème/citron/rouge, polices Poppins/Nunito embarquées, responsive).
-  - Écrans complets reliés au moteur : Accueil, Profil (pseudo + 12 avatars locaux), Configuration, Tirage au sort, Constitution (grille 9 cases, Consonne/Voyelle, clavier 26 lettres, chrono 20 s), Recherche (9 tuiles tactiles, chrono 3:00, écran de passation appareil pour masquer le mot), Départage, Résultats, Paramètres (sons, vibrations, thème, licences Wiktionnaire).
+- [x] **Phase 3 : Interface Flutter, mode « 2 joueurs sur un appareil »**
+  - `gilous_app` avec Riverpod, identité visuelle indigo/crème/citron/rouge, polices `Poppins` et `Nunito` embarquées hors ligne, mise en page responsive.
+  - Écrans reliés à `GameEngine` et `FrenchDictionary` : Accueil, Profil (pseudo + 12 avatars locaux), Configuration (1/3/5/7 manches), Tirage au sort, Constitution (9 cases, Consonne/Voyelle, clavier A–Z, pénalité -3 pts), Passation d'appareil (masquage mot adverse), Recherche (9 tuiles tactiles, chrono 3:00), Départage, Résultats (sans revanche), Historique de session, Paramètres (sons, vibrations, thème, licences Wiktionnaire CC BY-SA).
+  - Test widget bout en bout vert (`widget_test.dart`).
   - Tag Git : `phase-3`.
 - [ ] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
   - Protocole JSON (join, ready, announce, pick, submit, snapshot, event, ping, error) numéroté + reconnexion 60 s.
