@@ -1,0 +1,88 @@
+# ROADMAP — A À Z GILOUS
+
+Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
+
+## État courant
+- **Lot actif** : Lot A (Phases 0, 1, 2)
+- **Phase en cours** : Phase 0 — Initialisation & prototypes de risque
+- **Environnement vérifié (`flutter doctor`)** :
+  - Flutter 3.50.1 / Dart 3.14.0 (OK)
+  - Web (Chrome, Edge) : disponible (OK)
+  - Android toolchain : absent (Android SDK non installé)
+  - Windows desktop : absent (Visual Studio C++ non installé)
+  - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI)
+
+## Valeurs provisoires appliquées (Annexe A, en attente d'arbitrage)
+Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_config.dart` :
+- **A1** : Mot de 9 lettres = 18 points (double), 1 pt/lettre sinon, aucun autre bonus.
+- **A2** : Lettre d'une mauvaise catégorie refusée, -3 points, le choisisseur rechoisit dans le temps restant ; les 26 lettres restent cliquables.
+- **A3** : Délai de 20 s dépassé = lettre tirée au hasard dans la catégorie annoncée, sans pénalité.
+- **A4** : Nombre de manches proposé : 1, 3, 5 ou 7 ; vainqueur au total de points cumulé.
+- **A5** : Départage uniquement en cas d'égalité de score total en fin de match.
+- **A6** : Départage sans gagnant après 30 s : nouveau mot (30 s) jusqu'à 3 mots, puis mort subite (plus long mot valide en 60 s), sinon match nul.
+- **A7** : Un seul mot par manche, soumission unique et définitive, validité révélée en fin de manche (fin quand les deux ont validé ou à 3:00).
+- **A8** : Accents acceptés (comparaison normalisée sans accent), tirets/apostrophes exclus, mots d'une lettre acceptés si présents au dictionnaire.
+- **A9** : Déconnexion > 60 s = manche perdue ; match perdu après 2 manches manquées.
+
+---
+
+## Feuille de route par lots et phases
+
+### Lot A — Fondations, moteur et dictionnaire (Phases 0, 1, 2)
+- [ ] **Phase 0 : Prototypes de risque & matrice de compatibilité**
+  - Initialisation monorepo (`packages/` + `apps/`) et protocole partagé JSON.
+  - Prototype / vérification serveur WebSocket local (`dart:io` + `shelf` / `web_socket_channel`) + serveur HTTP local invité Web.
+  - Vérification faisabilité mDNS (`nsd`) et BLE (`flutter_blue_plus` + GATT hôte) selon la matrice section 8 ; documentation des limites et tests matériels requis.
+  - Tag Git : `phase-0`.
+- [ ] **Phase 1 : `gilous_engine`, `rules_config.dart` et tests unitaires**
+  - `RulesConfig` complet (Annexe A).
+  - Modèles et états de partie : Match, Round, LetterPick, Submission, Tiebreak, tirage au sort, alternance annonceur/choisisseur, multiensemble 9 lettres, score, pénalités, chronomètre arbitre, départage (3 mots + mort subite).
+  - Tests unitaires exhaustifs + tests aléatoires (milliers de parties simulées sans état incohérent).
+  - Tag Git : `phase-1`.
+- [ ] **Phase 2 : `gilous_dict` et script de génération**
+  - Script reproductible `tools/build_dict` (source Wiktionnaire / dump structuré ou wiktextract, normalisation A-Z, œ→OE, æ→AE, 1 à 9 lettres, `inclusions.txt`, `exclusions.txt`, gzip < 3 Mo).
+  - Liste d'au moins 500 mots courants de 6 à 9 lettres sans ambiguïté d'anagramme pour le départage.
+  - Chargement < 2 s, validation < 50 ms, tests unitaires de référence (accents, pluriels, conjugaisons, exclusions, noms propres).
+  - Tag Git : `phase-2`.
+
+### Lot B — Jeu jouable localement et en ligne (Phases 3, 4)
+- [ ] **Phase 3 : Interface Flutter, mode « 2 joueurs sur un appareil »**
+  - `gilous_app` (Riverpod, identité visuelle indigo/crème/citron/rouge, polices Poppins/Nunito embarquées, responsive).
+  - Écrans complets reliés au moteur : Accueil, Profil (pseudo + 12 avatars locaux), Configuration, Tirage au sort, Constitution (grille 9 cases, Consonne/Voyelle, clavier 26 lettres, chrono 20 s), Recherche (9 tuiles tactiles, chrono 3:00, écran de passation appareil pour masquer le mot), Départage, Résultats, Paramètres (sons, vibrations, thème, licences Wiktionnaire).
+  - Tag Git : `phase-3`.
+- [ ] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
+  - Protocole JSON (join, ready, announce, pick, submit, snapshot, event, ping, error) numéroté + reconnexion 60 s.
+  - Serveur WebSocket (`shelf`), salles privées code 6 chars (sans O/0/I/1), battement 5 s, expiration 10 min, revalidation dictionnaire côté serveur.
+  - Tests d'intégration : 2 clients simulés, partie complète, coupure 30 s + reconnexion, latence élevée.
+  - Tag Git : `phase-4`.
+
+### Lot C — Modes hors Internet (Phases 5, 6)
+- [ ] **Phase 5 : Mode Wi-Fi local**
+  - Hôte WebSocket `dart:io`, QR code (adresse + port + code), découverte mDNS (`nsd`), serveur HTTP invité Web.
+  - Tag Git : `phase-5`.
+- [ ] **Phase 6 : Mode Bluetooth LE**
+  - Implémentation `GameTransport` BLE (fragmentation/réassemblage GATT, gestion permissions Android/iOS, fallback clair vers Wi-Fi/Internet sur combinaisons non supportées).
+  - Tag Git : `phase-6`.
+
+### Lot D — Finitions et livraison 1.0 (Phases 7, 8)
+- [ ] **Phase 7 : Sons, animations, historique, sauvegarde, export JSON**
+  - Stockage local `drift`, sauvegarde partie à chaque changement de phase, historique + export/import JSON, animations & sons courts.
+  - Tag Git : `phase-7`.
+- [ ] **Phase 8 : Tests multiplateformes, correctifs, exécutables, documentation**
+  - `integration_test`, vérifications de performance, builds disponibles (Web, + instructions/CI pour Android/Windows/iOS/macOS), `README.md`.
+  - Tag Git : `phase-8`.
+
+---
+
+## Tests en échec / Blocages
+- Aucun test en échec à ce stade.
+- **Blocages environnement** :
+  - Compilation Android APK/AAB impossible sur cette machine sans Android SDK (`flutter doctor`).
+  - Compilation Windows desktop native impossible sans Visual Studio C++.
+  - Compilation iOS/macOS impossible sous Windows.
+  - Tests Bluetooth LE réels impossibles sans 2 appareils physiques.
+
+## Actions à faire par le propriétaire
+1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
+2. Pour compiler Android / Windows localement : installer Android SDK (via Android Studio) et/ou Visual Studio (« Développement Desktop en C++ »).
+3. Pour tester Bluetooth LE réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
