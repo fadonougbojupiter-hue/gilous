@@ -1,0 +1,2 @@
+# Mots exclus manuellement du dictionnaire (1 par ligne).
+# Noms propres ou formes indesirables eventuelles.

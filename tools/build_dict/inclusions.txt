@@ -1,0 +1,4 @@
+# Mots ajoutes manuellement au dictionnaire (1 par ligne, majuscules ou minuscules, accents tolérés).
+# Exemple : mots courants manquants ou acceptes specifiquement.
+A
+Y

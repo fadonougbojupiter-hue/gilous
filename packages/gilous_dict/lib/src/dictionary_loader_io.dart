@@ -1,0 +1,21 @@
+import 'dart:io';
+
+import 'french_dictionary.dart';
+
+/// Chargeur fichier local pour serveur Dart et tests hors Flutter.
+class FrenchDictionaryLoaderIo {
+  static Future<FrenchDictionary> loadFromFiles({
+    required File dictFile,
+    File? tiebreakFile,
+  }) async {
+    final dictBytes = await dictFile.readAsBytes();
+    final tbBytes =
+        tiebreakFile != null && await tiebreakFile.exists()
+            ? await tiebreakFile.readAsBytes()
+            : null;
+    return FrenchDictionary.fromGzipBytes(
+      dictBytes,
+      tiebreakGzipBytes: tbBytes,
+    );
+  }
+}

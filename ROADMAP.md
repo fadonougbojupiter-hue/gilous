@@ -3,9 +3,9 @@
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
 ## État courant
-- **Lot actif** : Lot A (Phases 0, 1, 2)
-- **Phase en cours** : Phase 2 — `gilous_dict` et script de génération
-- **Dernière phase terminée** : Phase 1 (tag `phase-1`, 10/10 tests verts dans `gilous_engine`, dont 2 000 parties simulées)
+- **Lot actif** : Lot B (Phases 3, 4)
+- **Phase en cours** : Phase 3 — Interface Flutter, mode « 2 joueurs sur un appareil »
+- **Dernière phase terminée** : Phase 2 (tag `phase-2`, fin du Lot A) — Non-régression Lot A verte (18/18 tests sur `gilous_net`, `gilous_engine`, `gilous_dict`)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web (Chrome, Edge) : disponible (OK)
@@ -42,10 +42,11 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Modèles et moteur complet (`GameEngine`, `WordNormalizer`, tirage au sort, alternance annonceur/choisisseur, multiensemble 9 lettres, score +18 pts pour 9 lettres, pénalité -3 pts, délais 20s/3min/60s, départage 3 mots + mort subite, sauvegarde/restauration par instantané JSON).
   - 10/10 tests verts, incluant simulation aléatoire de 2 000 parties sans état incohérent.
   - Tag Git : `phase-1`.
-- [ ] **Phase 2 : `gilous_dict` et script de génération**
-  - Script reproductible `tools/build_dict` (source Wiktionnaire / dump structuré ou wiktextract, normalisation A-Z, œ→OE, æ→AE, 1 à 9 lettres, `inclusions.txt`, `exclusions.txt`, gzip < 3 Mo).
-  - Liste d'au moins 500 mots courants de 6 à 9 lettres sans ambiguïté d'anagramme pour le départage.
-  - Chargement < 2 s, validation < 50 ms, tests unitaires de référence (accents, pluriels, conjugaisons, exclusions, noms propres).
+- [x] **Phase 2 : `gilous_dict` et script de génération**
+  - Script reproductible `tools/build_dict/build_dict.py` (source Wiktionnaire français `wiktextract` / `kaikki.org`, licence CC BY-SA, `inclusions.txt`, `exclusions.txt`).
+  - Dictionnaire produit : 153 575 mots normalisés (1 à 9 lettres), `347.8 Ko` gzippé (< 3 Mo), chargement < 2 s et validation < 50 ms.
+  - Départage produit : 2 000 mots courants (6 à 9 lettres, `7.0 Ko` gzippé) sans ambiguïté d'anagramme.
+  - 4/4 tests verts dans `gilous_dict`.
   - Tag Git : `phase-2`.
 
 ### Lot B — Jeu jouable localement et en ligne (Phases 3, 4)

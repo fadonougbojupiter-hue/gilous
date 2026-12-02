@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""
+Pipeline reproductible de generation du dictionnaire francais (Section 9).
+Source : Wiktionnaire francais (export wiktextract kaikki.org, licence CC BY-SA).
+
+Usage :
+  python tools/build_dict/build_dict.py --input tmp/kaikki-french.jsonl.gz
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import sys
+import unicodedata
+from collections import Counter
+from pathlib import Path
+
+ALLOWED_POS = {
+    "noun",
+    "verb",
+    "adj",
+    "adv",
+    "prep",
+    "pron",
+    "conj",
+    "det",
+    "intj",
+    "num",
+    "article",
+    "participle",
+}
+
+FORBIDDEN_TAGS = {
+    "proper-noun",
+    "abbreviation",
+    "initialism",
+    "acronym",
+    "symbol",
+    "letter",
+}
+
+SKIP_FORM_TAGS = {
+    "table-tags",
+    "inflection-template",
+    "class",
+    "romanization",
+}
+
+RARE_OR_NONSTANDARD_TAGS = {
+    "archaic",
+    "obsolete",
+    "dated",
+    "rare",
+    "slang",
+    "vulgar",
+    "dialectal",
+    "regional",
+    "pejorative",
+    "literary",
+    "form-of",
+}
+
+
+def normalize_word(raw: str) -> str | None:
+    """Normalise en majuscules A-Z (accents retires, oe->OE, ae->AE).
+    Retourne None si le mot contient espace, tiret, apostrophe ou caractere non-lettre.
+    """
+    s = raw.strip()
+    if not s:
+        return None
+    s = s.replace("œ", "oe").replace("Œ", "OE").replace("æ", "ae").replace("Æ", "AE")
+    decomposed = unicodedata.normalize("NFD", s)
+    out: list[str] = []
+    for ch in decomposed:
+        if unicodedata.category(ch) == "Mn":
+            continue
+        up = ch.upper()
+        if "A" <= up <= "Z":
+            out.append(up)
+        else:
+            return None
+    result = "".join(out)
+    return result if result else None
+
+
+def load_word_list(path: Path) -> set[str]:
+    words: set[str] = set()
+    if not path.exists():
+        return words
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        norm = normalize_word(line)
+        if norm and 1 <= len(norm) <= 9:
+            words.add(norm)
+    return words
+
+
+def has_forbidden_sense_tags(entry: dict) -> bool:
+    senses = entry.get("senses") or []
+    if not senses:
+        return False
+    all_forbidden = True
+    for sense in senses:
+        tags = set(sense.get("tags") or [])
+        if not (tags & FORBIDDEN_TAGS):
+            all_forbidden = False
+            break
+    return all_forbidden
+
+
+def tiebreak_commonness_score(entry: dict, norm: str) -> int:
+    if not (6 <= len(norm) <= 9):
+        return 0
+    if entry.get("pos") not in {"noun", "verb", "adj"}:
+        return 0
+    senses = entry.get("senses") or []
+    if not senses:
+        return 0
+    valid_senses = 0
+    derived_count = len(entry.get("derived") or [])
+    examples_count = 0
+    for sense in senses:
+        tags = set(sense.get("tags") or [])
+        if tags & (FORBIDDEN_TAGS | RARE_OR_NONSTANDARD_TAGS):
+            continue
+        if sense.get("form_of") or sense.get("alt_of"):
+            continue
+        valid_senses += 1
+        derived_count += len(sense.get("derived") or [])
+        examples_count += len(sense.get("examples") or [])
+    if valid_senses == 0:
+        return 0
+    has_sounds = 1 if entry.get("sounds") else 0
+    if valid_senses < 2 and derived_count < 2 and examples_count < 1:
+        return 0
+    return valid_senses * 3 + derived_count + examples_count * 2 + has_sounds * 2
+
+
+def build_dictionary(
+    input_path: Path,
+    output_dict: Path,
+    output_tiebreak: Path,
+    inclusions_path: Path,
+    exclusions_path: Path,
+) -> None:
+    words: set[str] = set()
+    tiebreak_scores: dict[str, int] = {}
+
+    opener = gzip.open if input_path.suffix == ".gz" else open
+    print(f"Lecture de {input_path}...", flush=True)
+    line_count = 0
+    with opener(input_path, "rt", encoding="utf-8") as fh:
+        for line in fh:
+            line_count += 1
+            if line_count % 200000 == 0:
+                print(f"  {line_count} entrees traitees, {len(words)} mots...", flush=True)
+            entry = json.loads(line)
+            if entry.get("lang_code") != "fr":
+                continue
+            pos = entry.get("pos")
+            if pos not in ALLOWED_POS:
+                continue
+            if has_forbidden_sense_tags(entry):
+                continue
+
+            raw_word = entry.get("word", "")
+            # Exclure les entrees commencant par une majuscule (noms propres, prenoms, sigles).
+            if not raw_word or raw_word[0].isupper():
+                continue
+            norm = normalize_word(raw_word)
+            if norm and 2 <= len(norm) <= 9:
+                words.add(norm)
+                tb_score = tiebreak_commonness_score(entry, norm)
+                if tb_score > tiebreak_scores.get(norm, 0):
+                    tiebreak_scores[norm] = tb_score
+
+            # Formes flechies (pluriels, feminins, conjugaisons)
+            for form_obj in entry.get("forms") or []:
+                ftags = set(form_obj.get("tags") or [])
+                if ftags & (SKIP_FORM_TAGS | FORBIDDEN_TAGS):
+                    continue
+                form_raw = form_obj.get("form", "")
+                fnorm = normalize_word(form_raw)
+                if fnorm and 2 <= len(fnorm) <= 9:
+                    words.add(fnorm)
+
+    inclusions = load_word_list(inclusions_path)
+    exclusions = load_word_list(exclusions_path)
+    words.update(inclusions)
+    words.difference_update(exclusions)
+
+    sorted_words = sorted(words)
+
+    # Signature anagramme sur tout le dictionnaire pour garantir zero ambiguite en departage.
+    sig_counts = Counter("".join(sorted(w)) for w in sorted_words if 6 <= len(w) <= 9)
+    unambiguous_common = [
+        w
+        for w, score in sorted(
+            tiebreak_scores.items(), key=lambda kv: (-kv[1], kv[0])
+        )
+        if w in words and sig_counts["".join(sorted(w))] == 1
+    ]
+    # Limiter a ~2000 mots courants les plus traduits (minimum 500 requis).
+    tiebreak_words = sorted(unambiguous_common[:2000])
+
+    output_dict.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(output_dict, "wt", encoding="utf-8", compresslevel=9) as out:
+        out.write("\n".join(sorted_words))
+        out.write("\n")
+
+    output_tiebreak.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(output_tiebreak, "wt", encoding="utf-8", compresslevel=9) as out:
+        out.write("\n".join(tiebreak_words))
+        out.write("\n")
+
+    size_kb = output_dict.stat().st_size / 1024
+    tb_kb = output_tiebreak.stat().st_size / 1024
+    print(f"Termine : {len(sorted_words)} mots -> {output_dict} ({size_kb:.1f} Ko)")
+    print(f"Departage : {len(tiebreak_words)} mots -> {output_tiebreak} ({tb_kb:.1f} Ko)")
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=root / "tmp" / "kaikki-french.jsonl.gz",
+    )
+    parser.add_argument(
+        "--out-dict",
+        type=Path,
+        default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_words_1_9.txt.gz",
+    )
+    parser.add_argument(
+        "--out-tiebreak",
+        type=Path,
+        default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_tiebreak.txt.gz",
+    )
+    args = parser.parse_args()
+    if not args.input.exists():
+        print(f"Fichier source introuvable : {args.input}", file=sys.stderr)
+        return 1
+
+    build_dictionary(
+        input_path=args.input,
+        output_dict=args.out_dict,
+        output_tiebreak=args.out_tiebreak,
+        inclusions_path=Path(__file__).resolve().parent / "inclusions.txt",
+        exclusions_path=Path(__file__).resolve().parent / "exclusions.txt",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
