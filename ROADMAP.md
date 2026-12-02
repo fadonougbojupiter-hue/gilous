@@ -4,8 +4,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 
 ## État courant
 - **Lot actif** : Lot A (Phases 0, 1, 2)
-- **Phase en cours** : Phase 1 — `gilous_engine`, `rules_config.dart` et tests unitaires
-- **Dernière phase terminée** : Phase 0 (tag `phase-0`, 4/4 tests verts dans `gilous_net`)
+- **Phase en cours** : Phase 2 — `gilous_dict` et script de génération
+- **Dernière phase terminée** : Phase 1 (tag `phase-1`, 10/10 tests verts dans `gilous_engine`, dont 2 000 parties simulées)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web (Chrome, Edge) : disponible (OK)
@@ -37,10 +37,10 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Dépendances vérifiées sur pub.dev : `nsd` (5.0.1 : iOS/macOS/Android/Windows), `flutter_blue_plus` (2.3.16 : iOS/Web/Linux/macOS/Android/Windows), `ble_peripheral` (2.4.0 : iOS/macOS/Android/Windows).
   - Matrice section 8 confirmée : tests BLE réels, mDNS LAN réel et builds iOS/macOS/Android/Windows marqués « à vérifier par le propriétaire » faute de matériel/SDK sur ce poste.
   - Tag Git : `phase-0`.
-- [ ] **Phase 1 : `gilous_engine`, `rules_config.dart` et tests unitaires**
-  - `RulesConfig` complet (Annexe A).
-  - Modèles et états de partie : Match, Round, LetterPick, Submission, Tiebreak, tirage au sort, alternance annonceur/choisisseur, multiensemble 9 lettres, score, pénalités, chronomètre arbitre, départage (3 mots + mort subite).
-  - Tests unitaires exhaustifs + tests aléatoires (milliers de parties simulées sans état incohérent).
+- [x] **Phase 1 : `gilous_engine`, `rules_config.dart` et tests unitaires**
+  - `RulesConfig` complet (valeurs provisoires Annexe A centralisées).
+  - Modèles et moteur complet (`GameEngine`, `WordNormalizer`, tirage au sort, alternance annonceur/choisisseur, multiensemble 9 lettres, score +18 pts pour 9 lettres, pénalité -3 pts, délais 20s/3min/60s, départage 3 mots + mort subite, sauvegarde/restauration par instantané JSON).
+  - 10/10 tests verts, incluant simulation aléatoire de 2 000 parties sans état incohérent.
   - Tag Git : `phase-1`.
 - [ ] **Phase 2 : `gilous_dict` et script de génération**
   - Script reproductible `tools/build_dict` (source Wiktionnaire / dump structuré ou wiktextract, normalisation A-Z, œ→OE, æ→AE, 1 à 9 lettres, `inclusions.txt`, `exclusions.txt`, gzip < 3 Mo).
