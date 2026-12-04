@@ -1,10 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_net/gilous_net.dart';
 
+import '../services/wifi_local_service.dart';
 import 'app_state.dart';
+
+final wifiBridgeProvider = Provider<WifiLocalPlatformBridge>((ref) {
+  final bridge = createWifiLocalBridge();
+  ref.onDispose(() {
+    bridge.stopDiscovery();
+    bridge.stopHost();
+  });
+  return bridge;
+});
 
 class OnlineMatchUiState {
   const OnlineMatchUiState({
@@ -12,6 +23,7 @@ class OnlineMatchUiState {
     this.snapshot,
     this.playerId,
     this.roomCode,
+    this.wifiHostInfo,
     this.errorMessage,
     this.infoMessage,
     this.readySent = false,
@@ -22,6 +34,7 @@ class OnlineMatchUiState {
   final MatchSnapshot? snapshot;
   final String? playerId;
   final String? roomCode;
+  final WifiHostInfo? wifiHostInfo;
   final String? errorMessage;
   final String? infoMessage;
   final bool readySent;
@@ -39,12 +52,56 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
   Timer? _clockTimer;
 
   Uri? _serverUri;
+  WifiHostInfo? _wifiHostInfo;
   String? _sessionToken;
   String? _pseudo;
   int _avatarId = 1;
   int _seq = 1;
   bool _historySaved = false;
   bool _manualClose = false;
+
+  Future<void> hostWifiMatch({
+    required FrenchDictionary dictionary,
+    required String pseudo,
+    required int avatarId,
+    required int totalRounds,
+    GameTransport Function(Uri)? transportFactory,
+  }) async {
+    await leave();
+    final bridge = _ref.read(wifiBridgeProvider);
+    try {
+      final info = await bridge.startHost(
+        dictionary: dictionary,
+        totalRounds: totalRounds,
+        hostPseudo: pseudo,
+      );
+      _wifiHostInfo = info;
+      final localUri = Uri.parse('ws://127.0.0.1:${info.port}/ws');
+      await _startSession(
+        serverUri: localUri,
+        pseudo: pseudo,
+        avatarId: avatarId,
+        wifiHostInfo: info,
+        initialJoin: ProtocolMessage(
+          type: MessageType.join,
+          matchId: info.roomCode,
+          seq: _seq++,
+          payload: <String, dynamic>{
+            'action': 'join',
+            'pseudo': pseudo,
+            'avatarId': avatarId,
+          },
+        ),
+        transportFactory: transportFactory,
+      );
+    } catch (e) {
+      state = OnlineMatchUiState(
+        transportState: TransportState.disconnected,
+        errorMessage: e.toString(),
+        now: DateTime.now().toUtc(),
+      );
+    }
+  }
 
   Future<void> createRoom({
     required Uri serverUri,
@@ -103,12 +160,14 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     required String pseudo,
     required int avatarId,
     required ProtocolMessage initialJoin,
+    WifiHostInfo? wifiHostInfo,
     GameTransport Function(Uri)? transportFactory,
   }) async {
-    await leave();
+    await leave(keepHost: wifiHostInfo != null);
     _manualClose = false;
     _historySaved = false;
     _serverUri = serverUri;
+    _wifiHostInfo = wifiHostInfo;
     _pseudo = pseudo;
     _avatarId = avatarId;
 
@@ -118,6 +177,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     state = OnlineMatchUiState(
       transportState: TransportState.connecting,
       roomCode: initialJoin.matchId.isEmpty ? null : initialJoin.matchId,
+      wifiHostInfo: wifiHostInfo,
       now: DateTime.now().toUtc(),
     );
 
@@ -129,6 +189,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
         snapshot: cur.snapshot,
         playerId: cur.playerId,
         roomCode: cur.roomCode,
+        wifiHostInfo: cur.wifiHostInfo,
         errorMessage: cur.errorMessage,
         infoMessage: cur.infoMessage,
         readySent: cur.readySent,
@@ -178,6 +239,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           snapshot: snap,
           playerId: msg.playerId ?? cur.playerId,
           roomCode: snap.matchId,
+          wifiHostInfo: cur.wifiHostInfo,
           readySent: false,
           now: now,
         );
@@ -199,6 +261,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           snapshot: cur.snapshot,
           playerId: cur.playerId,
           roomCode: cur.roomCode,
+          wifiHostInfo: cur.wifiHostInfo,
           infoMessage: info ?? cur.infoMessage,
           readySent: cur.readySent,
           now: now,
@@ -209,6 +272,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           snapshot: cur.snapshot,
           playerId: cur.playerId,
           roomCode: cur.roomCode,
+          wifiHostInfo: cur.wifiHostInfo,
           errorMessage: msg.payload['message'] as String? ?? 'Erreur serveur.',
           readySent: cur.readySent,
           now: now,
@@ -251,6 +315,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
         snapshot: cur.snapshot,
         playerId: cur.playerId,
         roomCode: cur.roomCode,
+        wifiHostInfo: cur.wifiHostInfo,
         errorMessage: cur.errorMessage,
         infoMessage: cur.infoMessage,
         readySent: cur.readySent,
@@ -286,6 +351,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
         snapshot: cur.snapshot,
         playerId: cur.playerId,
         roomCode: cur.roomCode,
+        wifiHostInfo: cur.wifiHostInfo,
         readySent: cur.readySent,
         now: DateTime.now().toUtc(),
       );
@@ -364,7 +430,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     );
   }
 
-  Future<void> leave() async {
+  Future<void> leave({bool keepHost = false}) async {
     _manualClose = true;
     _pingTimer?.cancel();
     _clockTimer?.cancel();
@@ -377,6 +443,10 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     _stateSub = null;
     _transport = null;
     _sessionToken = null;
+    if (!keepHost && _wifiHostInfo != null) {
+      _wifiHostInfo = null;
+      await _ref.read(wifiBridgeProvider).stopHost();
+    }
     state = null;
     unawaited(msgSub?.cancel());
     unawaited(stateSub?.cancel());

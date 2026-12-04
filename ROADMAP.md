@@ -4,8 +4,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 
 ## État courant
 - **Lot actif** : Lot C (Phases 5, 6)
-- **Phase en cours** : Phase 5 — Mode Wi-Fi local
-- **Dernière phase terminée** : Phase 4 (tag `phase-4`, fin du Lot B) — Non-régression Lot B verte (22/22 tests : `gilous_net`, `gilous_engine`, `gilous_dict`, `gilous_server`, `gilous_app`)
+- **Phase en cours** : Phase 6 — Mode Bluetooth LE
+- **Dernière phase terminée** : Phase 5 (tag `phase-5`, mode Wi-Fi local complet + build Web validé)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
@@ -62,8 +62,11 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Tag Git : `phase-4`.
 
 ### Lot C — Modes hors Internet (Phases 5, 6)
-- [ ] **Phase 5 : Mode Wi-Fi local**
-  - Hôte WebSocket `dart:io`, QR code (adresse + port + code), découverte mDNS (`nsd`), serveur HTTP invité Web.
+- [x] **Phase 5 : Mode Wi-Fi local**
+  - Hôte HTTP + WebSocket local (`GilousServer(..., enableWebGuest: true)`), servant aussi un client web autonome sur HTTP `/` (contournement mixed-content HTTPS/WS section 8.B).
+  - Pont natif `wifi_local_service_io.dart` (découverte & annonce mDNS `_gilous._tcp` via `nsd`, IPv4 LAN) et stub Web `wifi_local_service_stub.dart` (blocage hôte sur navigateur avec message explicite).
+  - QR code (`qr_flutter`), scanner QR (`mobile_scanner` + collage manuel), permissions iOS (`NSLocalNetworkUsageDescription`, `NSBonjourServices`), Android (`INTERNET`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, `CAMERA`) et macOS (`network.server`/`network.client`).
+  - Tests `gilous_server` (3/3), `gilous_app` (4/4) et `flutter build web` verts. Tests mDNS LAN réels sur 2 appareils physiques consignés à vérifier par le propriétaire.
   - Tag Git : `phase-5`.
 - [ ] **Phase 6 : Mode Bluetooth LE**
   - Implémentation `GameTransport` BLE (fragmentation/réassemblage GATT, gestion permissions Android/iOS, fallback clair vers Wi-Fi/Internet sur combinaisons non supportées).

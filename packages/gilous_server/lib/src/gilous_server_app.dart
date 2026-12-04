@@ -11,6 +11,7 @@ import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'match_room.dart';
+import 'web_guest_page.dart';
 
 /// Serveur WebSocket & HTTP d'A A Z GILOUS (Section 8.A & 11).
 class GilousServer {
@@ -19,6 +20,7 @@ class GilousServer {
     this.rules = const RulesConfig.provisional(),
     this.roomInactivityTimeout = const Duration(minutes: 10),
     this.tickInterval = const Duration(milliseconds: 500),
+    this.enableWebGuest = false,
     DateTime Function()? nowProvider,
   }) : _now = nowProvider ?? DateTime.now;
 
@@ -26,6 +28,7 @@ class GilousServer {
   final RulesConfig rules;
   final Duration roomInactivityTimeout;
   final Duration tickInterval;
+  final bool enableWebGuest;
   final DateTime Function() _now;
 
   final Map<String, MatchRoom> _rooms = <String, MatchRoom>{};
@@ -37,6 +40,24 @@ class GilousServer {
 
   int get port => _server?.port ?? 0;
   int get roomCount => _rooms.length;
+  String? _defaultLocalRoomCode;
+
+  /// Cree directement une salle locale Wi-Fi (Phase 5) et retourne son code.
+  String createLocalHostRoom({int totalRounds = 3}) {
+    String code;
+    do {
+      code = RoomCodeGenerator.generate();
+    } while (_rooms.containsKey(code));
+    _rooms[code] = MatchRoom(
+      code: code,
+      dictionary: dictionary,
+      totalRounds: totalRounds,
+      mode: MatchMode.wifiLocal,
+      nowProvider: _now,
+    );
+    _defaultLocalRoomCode = code;
+    return code;
+  }
 
   Future<int> start({
     InternetAddress? address,
@@ -70,9 +91,27 @@ class GilousServer {
           request.url.pathSegments[0] == 'join') {
         final code = request.url.pathSegments[1].toUpperCase();
         final exists = _rooms.containsKey(code);
+        if (enableWebGuest &&
+            (request.headers['accept'] ?? '').contains('text/html')) {
+          return Response.ok(
+            buildWebGuestHtml(defaultRoomCode: code),
+            headers: const <String, String>{
+              'content-type': 'text/html; charset=utf-8',
+            },
+          );
+        }
         return Response.ok(
           jsonEncode(<String, dynamic>{'code': code, 'exists': exists}),
           headers: const <String, String>{'content-type': 'application/json'},
+        );
+      }
+      if (enableWebGuest &&
+          (request.url.path.isEmpty || request.url.path == 'index.html')) {
+        return Response.ok(
+          buildWebGuestHtml(defaultRoomCode: _defaultLocalRoomCode),
+          headers: const <String, String>{
+            'content-type': 'text/html; charset=utf-8',
+          },
         );
       }
       return Response.notFound('Not found');

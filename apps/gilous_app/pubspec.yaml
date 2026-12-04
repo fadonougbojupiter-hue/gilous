@@ -32,12 +32,17 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^2.6.1
   cupertino_icons: ^1.0.8
+  qr_flutter: ^4.1.0
+  nsd: ^5.0.1
+  mobile_scanner: ^7.5.0
   gilous_engine:
     path: ../../packages/gilous_engine
   gilous_dict:
     path: ../../packages/gilous_dict
   gilous_net:
     path: ../../packages/gilous_net
+  gilous_server:
+    path: ../../packages/gilous_server
 
 dev_dependencies:
   flutter_test:

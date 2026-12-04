@@ -285,5 +285,45 @@ void main() {
         ),
       );
     });
+
+    test('mode hote Wi-Fi local sert page invite web HTTP et salle locale',
+        () async {
+      final localServer = GilousServer(
+        dictionary: dict,
+        enableWebGuest: true,
+      );
+      final localPort = await localServer.start(
+        address: InternetAddress.loopbackIPv4,
+        port: 0,
+      );
+      addTearDown(localServer.stop);
+
+      final code = localServer.createLocalHostRoom(totalRounds: 1);
+      expect(RoomCodeGenerator.isValid(code), isTrue);
+
+      final httpClient = HttpClient();
+      addTearDown(httpClient.close);
+      final req =
+          await httpClient.getUrl(Uri.parse('http://127.0.0.1:$localPort/'));
+      final res = await req.close();
+      expect(res.statusCode, HttpStatus.ok);
+      final body = await res.transform(const SystemEncoding().decoder).join();
+      expect(body, contains(code));
+      expect(body, contains('/ws'));
+
+      final c = _TestClient(
+        WsGameTransport(Uri.parse('ws://127.0.0.1:$localPort/ws')),
+      );
+      addTearDown(c.dispose);
+      await c.transport.connect();
+      await c.send(
+        MessageType.join,
+        matchId: code,
+        payload: const <String, dynamic>{'pseudo': 'HoteLocal', 'avatarId': 1},
+      );
+      await c.waitUntil(() => c.lastSnapshot != null);
+      expect(c.lastSnapshot!.mode, MatchMode.wifiLocal);
+      expect(c.lastSnapshot!.matchId, code);
+    });
   });
 }

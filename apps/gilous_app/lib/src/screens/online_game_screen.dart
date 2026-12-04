@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_net/gilous_net.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
@@ -113,40 +115,85 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     }
 
     if (snap == null || snap.status == MatchStatus.waiting) {
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: <Widget>[
-                  const Text(
-                    'Salle d\'attente',
-                    style: TextStyle(color: GilousColors.textMuted),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    ui.roomCode ?? '...',
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 36,
-                      letterSpacing: 6,
-                      color: GilousColors.lemonAccent,
+      final hostInfo = ui.wifiHostInfo;
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: <Widget>[
+                    Text(
+                      hostInfo != null
+                          ? 'Hôte Wi-Fi local actif'
+                          : 'Salle d\'attente',
+                      style: const TextStyle(color: GilousColors.textMuted),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Partagez ce code à votre adversaire.\nLa partie démarre dès qu\'il rejoint.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    Text(
+                      ui.roomCode ?? '...',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 36,
+                        letterSpacing: 6,
+                        color: GilousColors.lemonAccent,
+                      ),
+                    ),
+                    if (hostInfo != null) ...<Widget>[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: QrImageView(
+                          data: hostInfo.qrPayload,
+                          size: 180,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SelectableText(
+                        'Adresse app : ${hostInfo.wsUri}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        'Invité navigateur : ${hostInfo.httpGuestUri}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: GilousColors.lemonAccent,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: hostInfo.httpGuestUri.toString()),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Copier le lien invité'),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Partagez ce code ou QR code à votre adversaire.\nLa partie démarre dès qu\'il rejoint.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
