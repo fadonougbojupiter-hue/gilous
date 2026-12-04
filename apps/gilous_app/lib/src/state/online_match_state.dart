@@ -1,0 +1,401 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gilous_engine/gilous_engine.dart';
+import 'package:gilous_net/gilous_net.dart';
+
+import 'app_state.dart';
+
+class OnlineMatchUiState {
+  const OnlineMatchUiState({
+    required this.transportState,
+    this.snapshot,
+    this.playerId,
+    this.roomCode,
+    this.errorMessage,
+    this.infoMessage,
+    this.readySent = false,
+    this.now,
+  });
+
+  final TransportState transportState;
+  final MatchSnapshot? snapshot;
+  final String? playerId;
+  final String? roomCode;
+  final String? errorMessage;
+  final String? infoMessage;
+  final bool readySent;
+  final DateTime? now;
+}
+
+class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
+  OnlineMatchController(this._ref) : super(null);
+
+  final Ref _ref;
+  GameTransport? _transport;
+  StreamSubscription<ProtocolMessage>? _msgSub;
+  StreamSubscription<TransportState>? _stateSub;
+  Timer? _pingTimer;
+  Timer? _clockTimer;
+
+  Uri? _serverUri;
+  String? _sessionToken;
+  String? _pseudo;
+  int _avatarId = 1;
+  int _seq = 1;
+  bool _historySaved = false;
+  bool _manualClose = false;
+
+  Future<void> createRoom({
+    required Uri serverUri,
+    required String pseudo,
+    required int avatarId,
+    required int totalRounds,
+    GameTransport Function(Uri)? transportFactory,
+  }) async {
+    await _startSession(
+      serverUri: serverUri,
+      pseudo: pseudo,
+      avatarId: avatarId,
+      initialJoin: ProtocolMessage(
+        type: MessageType.join,
+        matchId: '',
+        seq: _seq++,
+        payload: <String, dynamic>{
+          'action': 'create',
+          'pseudo': pseudo,
+          'avatarId': avatarId,
+          'totalRounds': totalRounds,
+        },
+      ),
+      transportFactory: transportFactory,
+    );
+  }
+
+  Future<void> joinRoom({
+    required Uri serverUri,
+    required String roomCode,
+    required String pseudo,
+    required int avatarId,
+    GameTransport Function(Uri)? transportFactory,
+  }) async {
+    final cleanCode = roomCode.trim().toUpperCase();
+    await _startSession(
+      serverUri: serverUri,
+      pseudo: pseudo,
+      avatarId: avatarId,
+      initialJoin: ProtocolMessage(
+        type: MessageType.join,
+        matchId: cleanCode,
+        seq: _seq++,
+        payload: <String, dynamic>{
+          'action': 'join',
+          'pseudo': pseudo,
+          'avatarId': avatarId,
+        },
+      ),
+      transportFactory: transportFactory,
+    );
+  }
+
+  Future<void> _startSession({
+    required Uri serverUri,
+    required String pseudo,
+    required int avatarId,
+    required ProtocolMessage initialJoin,
+    GameTransport Function(Uri)? transportFactory,
+  }) async {
+    await leave();
+    _manualClose = false;
+    _historySaved = false;
+    _serverUri = serverUri;
+    _pseudo = pseudo;
+    _avatarId = avatarId;
+
+    final transport =
+        (transportFactory ?? (u) => WsGameTransport(u))(serverUri);
+    _transport = transport;
+    state = OnlineMatchUiState(
+      transportState: TransportState.connecting,
+      roomCode: initialJoin.matchId.isEmpty ? null : initialJoin.matchId,
+      now: DateTime.now().toUtc(),
+    );
+
+    _stateSub = transport.state.listen((ts) {
+      final cur = state;
+      if (cur == null) return;
+      state = OnlineMatchUiState(
+        transportState: ts,
+        snapshot: cur.snapshot,
+        playerId: cur.playerId,
+        roomCode: cur.roomCode,
+        errorMessage: cur.errorMessage,
+        infoMessage: cur.infoMessage,
+        readySent: cur.readySent,
+        now: cur.now,
+      );
+      if (ts == TransportState.disconnected && !_manualClose) {
+        _scheduleReconnect(transportFactory);
+      }
+    });
+
+    _msgSub = transport.messages.listen(_onMessage);
+
+    try {
+      await transport.connect();
+      await transport.send(initialJoin);
+      _startTimers();
+    } catch (e) {
+      state = OnlineMatchUiState(
+        transportState: TransportState.disconnected,
+        errorMessage: 'Connexion impossible : $e',
+        now: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  void _onMessage(ProtocolMessage msg) {
+    final cur = state;
+    if (cur == null) return;
+    final now = DateTime.now().toUtc();
+
+    switch (msg.type) {
+      case MessageType.snapshot:
+        final snap = MatchSnapshot.fromJson(
+          Map<String, dynamic>.from(msg.payload['snapshot'] as Map),
+        );
+        if (msg.payload['sessionToken'] is String) {
+          _sessionToken = msg.payload['sessionToken'] as String;
+        }
+        if (!_historySaved &&
+            (snap.status == MatchStatus.finished ||
+                snap.status == MatchStatus.forfeited)) {
+          _historySaved = true;
+          _ref.read(localHistoryProvider.notifier).addMatch(snap);
+        }
+        state = OnlineMatchUiState(
+          transportState: _transport?.currentState ?? cur.transportState,
+          snapshot: snap,
+          playerId: msg.playerId ?? cur.playerId,
+          roomCode: snap.matchId,
+          readySent: false,
+          now: now,
+        );
+      case MessageType.event:
+        final ev = msg.payload['event'] as String?;
+        if (ev == 'pong') return;
+        String? info;
+        if (ev == 'penalty') {
+          info = msg.payload['message'] as String?;
+        } else if (ev == 'player_disconnected') {
+          info = 'Adversaire déconnecté (délai de reconnexion : 60 s).';
+        } else if (ev == 'player_reconnected') {
+          info = 'Adversaire reconnecté.';
+        } else if (ev == 'player_ready') {
+          info = 'Un joueur est prêt pour la suite.';
+        }
+        state = OnlineMatchUiState(
+          transportState: cur.transportState,
+          snapshot: cur.snapshot,
+          playerId: cur.playerId,
+          roomCode: cur.roomCode,
+          infoMessage: info ?? cur.infoMessage,
+          readySent: cur.readySent,
+          now: now,
+        );
+      case MessageType.error:
+        state = OnlineMatchUiState(
+          transportState: cur.transportState,
+          snapshot: cur.snapshot,
+          playerId: cur.playerId,
+          roomCode: cur.roomCode,
+          errorMessage: msg.payload['message'] as String? ?? 'Erreur serveur.',
+          readySent: cur.readySent,
+          now: now,
+        );
+      case MessageType.join:
+      case MessageType.ready:
+      case MessageType.announce:
+      case MessageType.pick:
+      case MessageType.submit:
+      case MessageType.ping:
+        return;
+    }
+  }
+
+  void _startTimers() {
+    _pingTimer?.cancel();
+    _pingTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      final t = _transport;
+      final cur = state;
+      if (t != null &&
+          t.currentState == TransportState.connected &&
+          cur?.roomCode != null) {
+        t.send(
+          ProtocolMessage(
+            type: MessageType.ping,
+            matchId: cur!.roomCode!,
+            seq: _seq++,
+            playerId: cur.playerId,
+          ),
+        );
+      }
+    });
+
+    _clockTimer?.cancel();
+    _clockTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final cur = state;
+      if (cur == null) return;
+      state = OnlineMatchUiState(
+        transportState: cur.transportState,
+        snapshot: cur.snapshot,
+        playerId: cur.playerId,
+        roomCode: cur.roomCode,
+        errorMessage: cur.errorMessage,
+        infoMessage: cur.infoMessage,
+        readySent: cur.readySent,
+        now: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  Future<void> _scheduleReconnect(
+    GameTransport Function(Uri)? transportFactory,
+  ) async {
+    final uri = _serverUri;
+    final code = state?.roomCode;
+    final pid = state?.playerId;
+    final token = _sessionToken;
+    if (uri == null || code == null || pid == null || token == null) return;
+
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (_manualClose) return;
+    await _msgSub?.cancel();
+    await _stateSub?.cancel();
+    await _transport?.close();
+
+    final nextTransport =
+        (transportFactory ?? (u) => WsGameTransport(u))(uri);
+    _transport = nextTransport;
+    _msgSub = nextTransport.messages.listen(_onMessage);
+    _stateSub = nextTransport.state.listen((ts) {
+      final cur = state;
+      if (cur == null) return;
+      state = OnlineMatchUiState(
+        transportState: ts,
+        snapshot: cur.snapshot,
+        playerId: cur.playerId,
+        roomCode: cur.roomCode,
+        readySent: cur.readySent,
+        now: DateTime.now().toUtc(),
+      );
+    });
+
+    try {
+      await nextTransport.connect();
+      await nextTransport.send(
+        ProtocolMessage(
+          type: MessageType.join,
+          matchId: code,
+          seq: _seq++,
+          playerId: pid,
+          payload: <String, dynamic>{
+            'pseudo': _pseudo ?? 'Joueur',
+            'avatarId': _avatarId,
+            'sessionToken': token,
+          },
+        ),
+      );
+    } catch (_) {
+      // L'utilisateur peut reessayer manuellement ou revenir a l'accueil.
+    }
+  }
+
+  Future<void> announce(LetterCategory category) async {
+    await _sendAction(
+      MessageType.announce,
+      <String, dynamic>{'category': category.name},
+    );
+  }
+
+  Future<void> pickLetter(String letter) async {
+    await _sendAction(
+      MessageType.pick,
+      <String, dynamic>{'letter': letter},
+    );
+  }
+
+  Future<void> submitWord(String word) async {
+    await _sendAction(
+      MessageType.submit,
+      <String, dynamic>{'word': word},
+    );
+  }
+
+  Future<void> sendReady() async {
+    final cur = state;
+    if (cur == null) return;
+    state = OnlineMatchUiState(
+      transportState: cur.transportState,
+      snapshot: cur.snapshot,
+      playerId: cur.playerId,
+      roomCode: cur.roomCode,
+      readySent: true,
+      now: cur.now,
+    );
+    await _sendAction(MessageType.ready, const <String, dynamic>{});
+  }
+
+  Future<void> _sendAction(
+    MessageType type,
+    Map<String, dynamic> payload,
+  ) async {
+    final t = _transport;
+    final cur = state;
+    if (t == null || cur?.roomCode == null) return;
+    await t.send(
+      ProtocolMessage(
+        type: type,
+        matchId: cur!.roomCode!,
+        seq: _seq++,
+        playerId: cur.playerId,
+        payload: payload,
+      ),
+    );
+  }
+
+  Future<void> leave() async {
+    _manualClose = true;
+    _pingTimer?.cancel();
+    _clockTimer?.cancel();
+    _pingTimer = null;
+    _clockTimer = null;
+    final msgSub = _msgSub;
+    final stateSub = _stateSub;
+    final transport = _transport;
+    _msgSub = null;
+    _stateSub = null;
+    _transport = null;
+    _sessionToken = null;
+    state = null;
+    await msgSub?.cancel();
+    await stateSub?.cancel();
+    await transport?.close();
+  }
+
+  @override
+  void dispose() {
+    _manualClose = true;
+    _pingTimer?.cancel();
+    _clockTimer?.cancel();
+    _msgSub?.cancel();
+    _stateSub?.cancel();
+    _transport?.close();
+    super.dispose();
+  }
+}
+
+final onlineMatchProvider =
+    StateNotifierProvider<OnlineMatchController, OnlineMatchUiState?>((ref) {
+  return OnlineMatchController(ref);
+});
