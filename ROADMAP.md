@@ -3,14 +3,14 @@
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
 ## État courant
-- **Lot actif** : Lot B (Phase 4 en cours — bloquée par absence du SDK Dart/Flutter exécutable sur le poste)
-- **Phase en cours** : Phase 4 — Mode Internet : serveur, salles, reconnexion (`online_flow_test.dart` et non-régression à revalider après restauration de Flutter/Dart)
-- **Dernière phase terminée** : Phase 3 (tag `phase-3`) — Lot A (`phase-0`, `phase-1`, `phase-2`) et Phase 3 verts et tagués
-- **Environnement vérifié** :
-  - ⚠️ **Blocage SDK détecté le 2026-12-04** : `flutter` et `dart` absents du `PATH` ; `C:\src\flutter\bin\flutter.bat`, `dart.bat` et `C:\src\flutter\bin\cache\dart-sdk\bin\dart.exe` manquants (`C:\flutter` inaccessible). Aucun autre dossier que `C:\gilous` n'a été touché conformément à la consigne.
-  - Web (Chrome, Edge) : disponible
-  - Android toolchain : absent (Android SDK non installé)
-  - Windows desktop : absent (Visual Studio C++ non installé)
+- **Lot actif** : Lot C (Phases 5, 6)
+- **Phase en cours** : Phase 5 — Mode Wi-Fi local
+- **Dernière phase terminée** : Phase 4 (tag `phase-4`, fin du Lot B) — Non-régression Lot B verte (22/22 tests : `gilous_net`, `gilous_engine`, `gilous_dict`, `gilous_server`, `gilous_app`)
+- **Environnement vérifié (`flutter doctor`)** :
+  - Flutter 3.50.1 / Dart 3.14.0 (OK)
+  - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
+  - Android toolchain : `cmdline-tools` manquant (Android SDK non complet, non installé selon consigne)
+  - Windows desktop : Visual Studio (C++) manquant (non installé selon consigne)
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI)
 
 ## Valeurs provisoires appliquées (Annexe A, en attente d'arbitrage)
@@ -53,12 +53,13 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - [x] **Phase 3 : Interface Flutter, mode « 2 joueurs sur un appareil »**
   - `gilous_app` avec Riverpod, identité visuelle indigo/crème/citron/rouge, polices `Poppins` et `Nunito` embarquées hors ligne, mise en page responsive.
   - Écrans reliés à `GameEngine` et `FrenchDictionary` : Accueil, Profil (pseudo + 12 avatars locaux), Configuration (1/3/5/7 manches), Tirage au sort, Constitution (9 cases, Consonne/Voyelle, clavier A–Z, pénalité -3 pts), Passation d'appareil (masquage mot adverse), Recherche (9 tuiles tactiles, chrono 3:00), Départage, Résultats (sans revanche), Historique de session, Paramètres (sons, vibrations, thème, licences Wiktionnaire CC BY-SA).
-  - Test widget bout en bout vert (`widget_test.dart`).
+  - Test widget bout en bout vert (`widget_test.dart`) + validation manuelle dans Chrome OK.
   - Tag Git : `phase-3`.
-- [ ] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
-  - Serveur Dart (`shelf` + `shelf_web_socket`) implémenté dans `packages/gilous_server` (`GilousServer`, `MatchRoom`, code salle 6 chars sans `O/0/I/1`, expiration 10 min, limitation tentatives, revalidation dictionnaire serveur, reconnexion 60 s). Tests d'intégration serveur (`gilous_server_test.dart`, 2/2) passés avant redémarrage.
-  - Client `OnlineMatchController` + `OnlineGameScreen` + intégration `SetupMatchScreen` écrits dans `apps/gilous_app`.
-  - À terminer dès restauration de Flutter/Dart : valider `online_flow_test.dart` (blocage précédent sur `leave()` corrigé, non retesté faute d'exécutable `flutter`), exécuter la non-régression complète du Lot B, commiter et tagger `phase-4`.
+- [x] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
+  - Serveur Dart (`shelf` + `shelf_web_socket`) implémenté dans `packages/gilous_server` (`GilousServer`, `MatchRoom`, code salle 6 chars sans `O/0/I/1`, expiration 10 min, limitation tentatives, revalidation dictionnaire serveur, reconnexion 60 s). Tests d'intégration serveur (`gilous_server_test.dart`, 2/2) verts.
+  - Client `OnlineMatchController` + `OnlineGameScreen` + intégration `SetupMatchScreen` validés (`online_flow_test.dart` vert).
+  - Non-régression complète du Lot B verte (22/22 tests).
+  - Tag Git : `phase-4`.
 
 ### Lot C — Modes hors Internet (Phases 5, 6)
 - [ ] **Phase 5 : Mode Wi-Fi local**
@@ -79,15 +80,14 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ---
 
 ## Tests en échec / Blocages
-- **Blocage critique (2026-12-04)** : les exécutables `flutter.bat` et `dart.exe` ont disparu de `C:\src\flutter\bin` et `C:\src\flutter\bin\cache\dart-sdk\bin`, et `flutter` n'est plus dans le `PATH`. Les tests/builds Dart et Flutter (`online_flow_test.dart`, non-régression Phase 4, Phases 5 à 8) sont donc bloqués tant que Flutter/Dart n'est pas restauré sur le poste (interdiction de modifier des dossiers hors `C:\gilous`).
-- **Blocages environnement initiaux** :
-  - Compilation Android APK/AAB impossible sur cette machine sans Android SDK (`flutter doctor`).
-  - Compilation Windows desktop native impossible sans Visual Studio C++.
-  - Compilation iOS/macOS impossible sous Windows.
-  - Tests Bluetooth LE réels impossibles sans 2 appareils physiques.
+- Aucun test en échec à ce stade.
+- **Blocages environnement** :
+  - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
+  - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.
+  - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI).
+  - Bluetooth LE réel : impossible sans 2 appareils physiques.
 
 ## Actions à faire par le propriétaire
-1. **Urgent** : restaurer ou réinstaller Flutter SDK (avec `dart.exe` et `flutter.bat`) et l'ajouter au `PATH` (vérifier avec `flutter doctor`), puis relancer la session pour terminer la validation de la Phase 4 et enchaîner sur les Lots C et D.
-2. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
-3. Pour compiler Android / Windows localement : installer Android SDK (via Android Studio) et/ou Visual Studio (« Développement Desktop en C++ »).
-4. Pour tester Bluetooth LE réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
+1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
+2. Pour compiler Android / Windows localement : installer Android SDK (`cmdline-tools`) et/ou Visual Studio (« Développement Desktop en C++ »).
+3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.

@@ -46,7 +46,6 @@ class _LoopbackTransport implements GameTransport {
 void main() {
   testWidgets('OnlineGameScreen affiche salle attente puis partie en cours',
       (WidgetTester tester) async {
-    debugPrint('STEP 1');
     final transport = _LoopbackTransport();
     final dict = FrenchDictionary.fromSets(
       words: const <String>{'CHAT'},
@@ -70,7 +69,6 @@ void main() {
         child: const MaterialApp(home: OnlineGameScreen()),
       ),
     );
-    debugPrint('STEP 2');
 
     final element = tester.element(find.byType(OnlineGameScreen));
     final container = ProviderScope.containerOf(element);
@@ -82,7 +80,6 @@ void main() {
           totalRounds: 1,
           transportFactory: (_) => transport,
         );
-    debugPrint('STEP 3');
     await tester.pump();
 
     transport.pushServerMessage(
@@ -101,7 +98,6 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    debugPrint('STEP 4');
     expect(find.text('ABC234'), findsOneWidget);
     expect(find.textContaining('attente'), findsOneWidget);
 
@@ -122,13 +118,9 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    debugPrint('STEP 5');
     expect(find.text('Manche 1/1'), findsOneWidget);
 
-    debugPrint('STEP 6');
     await container.read(onlineMatchProvider.notifier).leave();
-    debugPrint('STEP 7');
     await tester.pumpWidget(const SizedBox.shrink());
-    debugPrint('STEP 8');
-  }, timeout: const Timeout(Duration(seconds: 15)));
+  });
 }

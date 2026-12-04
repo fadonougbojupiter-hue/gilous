@@ -378,8 +378,8 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     _transport = null;
     _sessionToken = null;
     state = null;
-    await msgSub?.cancel();
-    await stateSub?.cancel();
+    unawaited(msgSub?.cancel());
+    unawaited(stateSub?.cancel());
     await transport?.close();
   }
 
