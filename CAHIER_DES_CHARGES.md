@@ -1,4 +1,4 @@
-# A À Z GILOUS — Cahier des charges (v1.1)
+# A À Z GILOUS — Cahier des charges (v1.2)
 
 Document destiné à Google Antigravity. **Les règles de jeu de la section 2 sont figées** : aucune modification sans autorisation écrite du propriétaire. Les points marqués ⚠ sont listés en Annexe A et attendent son arbitrage ; en attendant, Antigravity applique les valeurs provisoires de l'Annexe A sans bloquer le développement.
 
@@ -66,6 +66,7 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 - Mode Wi-Fi local (hôte, QR code, mDNS, invité web via l'hôte).
 - Mode Bluetooth LE selon la matrice de compatibilité (section 8).
 - Historique local des parties, export et import JSON.
+- **Meilleurs mots de fin de manche** : à la fin de chaque manche, l'application affiche les 5 meilleurs mots qu'on pouvait former avec les 9 lettres (voir sections 4, 5, 9 et A10).
 - Animations, sons, identité visuelle complète, interface responsive.
 - Exécutables et versions déployables, README, documentation d'installation.
 
@@ -82,7 +83,7 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 4. Salle d'attente : les deux pseudos sont visibles, puis le tirage au sort désigne le premier joueur.
 5. Constitution : 9 étapes d'annonce puis de choix de lettre, avec chronomètre de 20 s.
 6. Recherche : 3 minutes, saisie du mot avec les lettres tactiles, validation.
-7. Résultat de manche : mots, points, pénalités, score cumulé. Puis manche suivante.
+7. Résultat de manche : mots, points, pénalités, score cumulé, puis les 5 meilleurs mots possibles avec leurs points. Puis manche suivante.
 8. Départage si égalité, puis résultat final et retour à l'accueil (la revanche est une évolution future).
 
 ## 5. Écrans et interface
@@ -97,6 +98,7 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 | Constitution | Grille de 9 cases, boutons Consonne / Voyelle, clavier A–Z, chronomètre 20 s |
 | Recherche | 9 tuiles tactiles, zone du mot, bouton Valider, chronomètre 3:00, mot adverse masqué |
 | Départage | Mot mélangé, saisie, chronomètre 30 s |
+| Résultat de manche | Mots des joueurs, points, pénalités, score cumulé, **liste des 5 meilleurs mots possibles** (mot avec accents, points), mot de chaque joueur repéré dans la liste s'il en fait partie |
 | Résultats | Détail par manche, vainqueur, retour à l'accueil |
 | Historique | Liste des parties locales |
 | Paramètres | Sons, vibrations, thème, à propos et licences |
@@ -110,7 +112,7 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 | Paquet | Rôle |
 |---|---|
 | `gilous_engine` | Dart pur, sans interface ni réseau : états de la partie, règles, score, validation des lettres, départage. Testable seul |
-| `gilous_dict` | Chargement et interrogation du dictionnaire, normalisation des mots |
+| `gilous_dict` | Chargement et interrogation du dictionnaire, normalisation des mots, **recherche des meilleurs mots pour 9 lettres données** |
 | `gilous_net` | Interface `GameTransport` et ses 3 implémentations : WebSocket, Wi-Fi local, Bluetooth LE |
 | `gilous_server` | Serveur WebSocket en Dart pour le mode Internet, réutilise `gilous_engine` |
 | `gilous_app` | Application Flutter, interface, sons, stockage local |
@@ -177,6 +179,8 @@ Source : Wiktionnaire français, via un export structuré (extraction wiktextrac
 5. Appliquer `exclusions.txt` (mots à retirer) et `inclusions.txt` (mots à ajouter), fichiers modifiables à la main.
 6. Produire un fichier compressé (gzip) chargé une fois en mémoire sous forme d'ensemble de mots. La taille sera mesurée et rapportée ; objectif inférieur à 3 Mo.
 
+**Meilleurs mots d'une manche** : à la fin de la manche, l'arbitre appelle `gilous_dict` avec les 9 lettres. La fonction parcourt le dictionnaire, garde les mots dont les lettres respectent le multiensemble des 9 lettres, calcule leurs points avec les mêmes règles que le score (mot de 9 lettres = 18, voir A1), les trie par points décroissants puis selon le critère de A10, et renvoie les 5 premiers. S'il y en a moins de 5, elle renvoie ceux qui existent. Le résultat est inclus dans l'événement de fin de manche et n'est jamais envoyé avant (aucune aide pendant la recherche). L'affichage utilise la forme avec accents (A8), ce qui impose de conserver cette forme dans le dictionnaire généré, à côté de la forme normalisée.
+
 **Validation d'un mot** : (1) le mot normalisé existe dans le dictionnaire, (2) ses lettres respectent le multiensemble des 9 lettres. Un mot affiché garde ses accents d'origine pour l'affichage (voir A8).
 
 **Départage** : liste d'au moins 500 mots courants de 6 à 9 lettres, sans ambiguïté d'anagramme, constituée à partir d'une liste de fréquence dont la licence doit être vérifiée.
@@ -220,10 +224,11 @@ Messages du protocole : join, ready, announce, pick, submit, snapshot, event, pi
 | Unitaires | Règles, score (dont mot de 9 lettres), pénalités, multiensemble de lettres, alternance, tirage, départage, fin de partie |
 | Dictionnaire | Listes de référence de mots acceptés et refusés, accents, pluriels, conjugaisons, exclusions |
 | Aléatoires | Générer des milliers de parties simulées sans état incohérent |
+| Meilleurs mots | Pour des tirages de référence : les 5 mots renvoyés sont valides, respectent le multiensemble, sont triés par points ; le meilleur mot est au moins égal au mot valide de chaque joueur ; mot de 9 lettres bien détecté ; moins de 5 résultats gérés ; rien envoyé avant la fin de manche |
 | Intégration | Deux clients simulés contre l'arbitre : partie complète, coupure, reconnexion, latence élevée |
 | Plateformes | Chaque combinaison de la matrice du paragraphe 8 testée et notée ; test Bluetooth sur appareils réels |
 | Interface | Tests de parcours (integration_test) sur Android, Windows, Web, mobile et grand écran |
-| Performance | Démarrage inférieur à 3 s, chargement du dictionnaire inférieur à 2 s, validation d'un mot inférieure à 50 ms |
+| Performance | Démarrage inférieur à 3 s, chargement du dictionnaire inférieur à 2 s, validation d'un mot inférieure à 50 ms, recherche des 5 meilleurs mots inférieure à 300 ms |
 | Non-régression | Suite complète exécutée à la fin de chaque lot et avant chaque tag de phase ; pendant un lot, seuls les tests des paquets touchés |
 
 **Critères d'acceptation** : une partie complète de bout en bout dans chaque mode annoncé ; reconnexion réussie après coupure de 30 s ; tous les tests automatiques verts ; aucun écart avec le règlement de la section 2 ; une fonctionnalité n'est « terminée » que si un test la couvre. Une vérification impossible sans matériel (Bluetooth réel, iOS) est notée « non vérifiée » avec les étapes à faire par le propriétaire, jamais « terminée ».
@@ -296,6 +301,7 @@ Tant que ces points ne sont pas validés, les valeurs sont provisoires et regrou
 | A7 | Soumission du mot | Un seul mot par manche, soumission unique et définitive, validité révélée en fin de manche. Fin de manche quand les deux ont validé ou à 3:00 |
 | A8 | Accents, tirets, apostrophes, mots d'une lettre | Accents acceptés (comparaison sans accent), tirets et apostrophes exclus, mots d'une lettre acceptés s'ils sont au dictionnaire |
 | A9 | Déconnexion définitive d'un joueur | Après 60 s hors ligne, la manche est perdue pour lui, puis le match est perdu après 2 manches manquées |
+| A10 | Meilleurs mots de fin de manche : critère de tri à égalité de points, et mots rares | Tri par points décroissants, puis ordre alphabétique. Aucune liste de fréquence au départ : des formes rares du Wiktionnaire peuvent apparaître. Si c'est gênant, `exclusions.txt` permet de les retirer. Aucun effet sur le score ni sur la validité des mots des joueurs |
 
 ## Annexe B — Instruction de développement autonome (à donner à Antigravity)
 
