@@ -3,9 +3,9 @@
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
 ## État courant
-- **Lot actif** : Lot D (Phases 7, 8)
-- **Phase en cours** : Phase 8 — Tests multiplateformes, correctifs, exécutables, documentation
-- **Dernière phase terminée** : Phase 7 (tag `phase-7`, sons WAV, animations, persistance, sauvegarde à chaque phase, export/import JSON — 8/8 tests verts dans `gilous_app`)
+- **Lot actif** : Lot D (Phases 7, 8) — **Terminé**
+- **Phase en cours** : Phase 8 — Tests multiplateformes, correctifs, exécutables, documentation (**Terminée**)
+- **Dernière phase terminée** : Phase 8 (tag `phase-8`, correctif responsive `home_screen`, tests unitaires et widgets 100% verts, build Web réussi, README et ROADMAP à jour)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
