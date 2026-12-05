@@ -238,8 +238,9 @@ class BleLocalArbitrator {
   Future<void> stop() async {
     _tickTimer?.cancel();
     _tickTimer = null;
-    await _remoteSub?.cancel();
+    final sub = _remoteSub;
     _remoteSub = null;
+    unawaited(sub?.cancel());
     await _remoteGuestTransport.close();
     await _hostInController.close();
     await _hostStateController.close();

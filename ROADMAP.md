@@ -3,9 +3,9 @@
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
 ## État courant
-- **Lot actif** : Lot C (Phases 5, 6)
-- **Phase en cours** : Phase 6 — Mode Bluetooth LE
-- **Dernière phase terminée** : Phase 5 (tag `phase-5`, mode Wi-Fi local complet + build Web validé)
+- **Lot actif** : Lot D (Phases 7, 8)
+- **Phase en cours** : Phase 7 — Sons, animations, historique, sauvegarde, export JSON
+- **Dernière phase terminée** : Phase 6 (tag `phase-6`, fin du Lot C) — Non-régression Lot C verte (30/30 tests : `gilous_net` 6/6, `gilous_server` 4/4, `gilous_engine` 10/10, `gilous_dict` 4/4, `gilous_app` 6/6)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
@@ -68,8 +68,12 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - QR code (`qr_flutter`), scanner QR (`mobile_scanner` + collage manuel), permissions iOS (`NSLocalNetworkUsageDescription`, `NSBonjourServices`), Android (`INTERNET`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, `CAMERA`) et macOS (`network.server`/`network.client`).
   - Tests `gilous_server` (3/3), `gilous_app` (4/4) et `flutter build web` verts. Tests mDNS LAN réels sur 2 appareils physiques consignés à vérifier par le propriétaire.
   - Tag Git : `phase-5`.
-- [ ] **Phase 6 : Mode Bluetooth LE**
-  - Implémentation `GameTransport` BLE (fragmentation/réassemblage GATT, gestion permissions Android/iOS, fallback clair vers Wi-Fi/Internet sur combinaisons non supportées).
+- [x] **Phase 6 : Mode Bluetooth LE**
+  - `BleGattTransport` + `BleLocalArbitrator` (UUID GATT personnalisé, fragmentation/réassemblage MTU 23, matrice de compatibilité section 8 `BleCompatibility`).
+  - Ponts `ble_service_io.dart` (`flutter_blue_plus` + `ble_peripheral`) et `ble_service_web.dart` (invité Chrome/Edge uniquement, hôte bloqué, fallback clair vers Wi-Fi local / Internet sur combinaisons non supportées).
+  - Permissions Android (`BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `ACCESS_FINE_LOCATION`), iOS/macOS (`NSBluetoothAlwaysUsageDescription`, `NSBluetoothPeripheralUsageDescription`, `device.bluetooth`).
+  - Tests verts : `gilous_net` (6/6), `gilous_server` (4/4), `gilous_app` (6/6 dont `ble_flow_test.dart` avec faux service BLE, délai max 20 s).
+  - **Non vérifié** : vrai Bluetooth LE entre deux appareils physiques (nécessite 2 téléphones/appareils réels). Note licence : `flutter_blue_plus` 2.x utilisé en `License.nonprofit` (prévoir licence commerciale ou paquet BSD avant publication payante).
   - Tag Git : `phase-6`.
 
 ### Lot D — Finitions et livraison 1.0 (Phases 7, 8)
@@ -88,7 +92,8 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
   - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI).
-  - Bluetooth LE réel : impossible sans 2 appareils physiques.
+  - Bluetooth LE réel entre deux appareils physiques : **non vérifié** (impossible sans 2 appareils physiques).
+  - Licence `flutter_blue_plus` 2.x : configurée en `License.nonprofit` (sans dépense) ; avant publication commerciale, acquérir la licence commerciale ou remplacer par un paquet BSD/MIT.
 
 ## Actions à faire par le propriétaire
 1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).

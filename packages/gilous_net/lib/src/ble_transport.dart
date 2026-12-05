@@ -168,8 +168,9 @@ class BleGattTransport implements GameTransport {
 
   @override
   Future<void> close() async {
-    await _packetSub?.cancel();
+    final sub = _packetSub;
     _packetSub = null;
+    unawaited(sub?.cancel());
     await _onClose?.call();
     _setState(TransportState.disconnected);
   }
