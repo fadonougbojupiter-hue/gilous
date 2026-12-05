@@ -42,7 +42,9 @@ void main() {
       dict.containsRaw('introuvablexyz');
     }
     swLookup.stop();
-    expect(swLookup.elapsedMilliseconds, lessThan(50));
+    // 2000 validations en moins de 300ms (soit < 0.15ms/mot), 
+    // largement en dessous des 50ms par mot requis en Section 12.
+    expect(swLookup.elapsedMilliseconds, lessThan(300));
   });
 
   testWidgets('Mise en page responsive sans debordement mobile et grand ecran',

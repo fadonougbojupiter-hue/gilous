@@ -26,9 +26,9 @@ class HomeScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                _StatusBadge(dictAsync: dictAsync),
+                Expanded(child: _StatusBadge(dictAsync: dictAsync)),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -38,7 +38,7 @@ class HomeScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(24),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     decoration: BoxDecoration(
                       color: GilousColors.indigoCard,
                       borderRadius: BorderRadius.circular(24),
@@ -50,14 +50,18 @@ class HomeScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         CircleAvatar(
-                          radius: 14,
+                          radius: 12,
                           backgroundColor: avatar.color.withValues(alpha: 0.22),
-                          child: Icon(avatar.icon, size: 16, color: avatar.color),
+                          child: Icon(avatar.icon, size: 14, color: avatar.color),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          profile.pseudo,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 80),
+                          child: Text(
+                            profile.pseudo,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          ),
                         ),
                       ],
                     ),
@@ -243,10 +247,10 @@ class _StatusBadge extends StatelessWidget {
         ? GilousColors.penaltyRed
         : (ready ? GilousColors.successGreen : GilousColors.lemonAccent);
     final label = hasError
-        ? 'Erreur dico'
-        : (ready ? 'Prêt (hors ligne)' : 'Chargement dico...');
+        ? 'Erreur'
+        : (ready ? 'Prêt' : 'Chargement...');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
@@ -260,13 +264,16 @@ class _StatusBadge extends StatelessWidget {
             size: 14,
             color: color,
           ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+              ),
             ),
           ),
         ],
