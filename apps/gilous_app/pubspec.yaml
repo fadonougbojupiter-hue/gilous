@@ -37,6 +37,8 @@ dependencies:
   mobile_scanner: ^7.5.0
   flutter_blue_plus: ^2.3.16
   ble_peripheral: ^2.4.0
+  audioplayers: ^6.8.1
+  shared_preferences: ^2.5.6
   gilous_engine:
     path: ../../packages/gilous_engine
   gilous_dict:
@@ -71,6 +73,10 @@ flutter:
   assets:
     - packages/gilous_dict/assets/fr_words_1_9.txt.gz
     - packages/gilous_dict/assets/fr_tiebreak.txt.gz
+    - assets/sounds/tile.wav
+    - assets/sounds/valid.wav
+    - assets/sounds/penalty.wav
+    - assets/sounds/victory.wav
 
   fonts:
     - family: Poppins

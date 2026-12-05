@@ -4,8 +4,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 
 ## État courant
 - **Lot actif** : Lot D (Phases 7, 8)
-- **Phase en cours** : Phase 7 — Sons, animations, historique, sauvegarde, export JSON
-- **Dernière phase terminée** : Phase 6 (tag `phase-6`, fin du Lot C) — Non-régression Lot C verte (30/30 tests : `gilous_net` 6/6, `gilous_server` 4/4, `gilous_engine` 10/10, `gilous_dict` 4/4, `gilous_app` 6/6)
+- **Phase en cours** : Phase 8 — Tests multiplateformes, correctifs, exécutables, documentation
+- **Dernière phase terminée** : Phase 7 (tag `phase-7`, sons WAV, animations, persistance, sauvegarde à chaque phase, export/import JSON — 8/8 tests verts dans `gilous_app`)
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
@@ -77,8 +77,11 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Tag Git : `phase-6`.
 
 ### Lot D — Finitions et livraison 1.0 (Phases 7, 8)
-- [ ] **Phase 7 : Sons, animations, historique, sauvegarde, export JSON**
-  - Stockage local `drift`, sauvegarde partie à chaque changement de phase, historique + export/import JSON, animations & sons courts.
+- [x] **Phase 7 : Sons, animations, historique, sauvegarde, export JSON**
+  - Script reproductible `tools/build_sounds/gen_sounds.py` générant 4 sons courts PCM WAV (`tile.wav`, `valid.wav`, `penalty.wav`, `victory.wav`) joués via `SoundService` (`audioplayers`).
+  - `LocalStorageService` (`shared_preferences`) persistant profil, paramètres, historique et sauvegarde automatique de la partie locale à chaque changement de phase (`btn_resume_match` à l'accueil).
+  - Export/Import JSON de l'historique dans `HistoryScreen` (`exportHistoryJson` / `parseHistoryJson`, déduplication par `matchId`).
+  - Tests `persistence_test.dart` (2/2) et suite `gilous_app` (8/8) verts.
   - Tag Git : `phase-7`.
 - [ ] **Phase 8 : Tests multiplateformes, correctifs, exécutables, documentation**
   - `integration_test`, vérifications de performance, builds disponibles (Web, + instructions/CI pour Android/Windows/iOS/macOS), `README.md`.

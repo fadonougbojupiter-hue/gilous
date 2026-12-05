@@ -105,6 +105,7 @@ class TactileWordSearchView extends StatefulWidget {
     required this.remaining,
     required this.vibrationsEnabled,
     required this.onSubmit,
+    this.onTileTap,
     this.subtitle = 'Mot adverse masqué jusqu\'à la fin de la manche',
   });
 
@@ -113,6 +114,7 @@ class TactileWordSearchView extends StatefulWidget {
   final Duration remaining;
   final bool vibrationsEnabled;
   final ValueChanged<String> onSubmit;
+  final VoidCallback? onTileTap;
   final String subtitle;
 
   @override
@@ -145,11 +147,13 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
   void _tapPoolTile(int sourceIndex) {
     if (_selectedSourceIndices.contains(sourceIndex)) return;
     if (widget.vibrationsEnabled) HapticFeedback.selectionClick();
+    widget.onTileTap?.call();
     setState(() => _selectedSourceIndices.add(sourceIndex));
   }
 
   void _removeWordSlot(int slotIndex) {
     if (widget.vibrationsEnabled) HapticFeedback.selectionClick();
+    widget.onTileTap?.call();
     setState(() => _selectedSourceIndices.removeAt(slotIndex));
   }
 

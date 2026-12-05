@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 
+import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
 import '../widgets/countdown_badge.dart';
@@ -190,6 +191,9 @@ class GameFlowScreen extends ConsumerWidget {
           remaining: rem,
           vibrationsEnabled: settings.vibrationsEnabled,
           subtitle: 'Mort subite : trouvez le mot le plus long en 60 s !',
+          onTileTap: () => ref
+              .read(soundServiceProvider)
+              .play(GilousSound.tile, enabled: settings.soundsEnabled),
           onSubmit: controller.submitLocalWord,
         );
       }
@@ -219,6 +223,9 @@ class GameFlowScreen extends ConsumerWidget {
         activePlayer: active,
         remaining: rem,
         vibrationsEnabled: settings.vibrationsEnabled,
+        onTileTap: () => ref
+            .read(soundServiceProvider)
+            .play(GilousSound.tile, enabled: settings.soundsEnabled),
         onSubmit: controller.submitLocalWord,
       );
     }

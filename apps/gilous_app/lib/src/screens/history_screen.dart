@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/app_state.dart';
@@ -11,14 +12,58 @@ class HistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(localHistoryProvider);
+    final notifier = ref.read(localHistoryProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Historique')),
+      appBar: AppBar(
+        title: const Text('Historique'),
+        actions: <Widget>[
+          IconButton(
+            key: const Key('btn_export_history'),
+            tooltip: 'Exporter JSON',
+            icon: const Icon(Icons.upload_file_rounded),
+            onPressed: history.isEmpty
+                ? null
+                : () async {
+                    final jsonStr = notifier.exportJson();
+                    await Clipboard.setData(ClipboardData(text: jsonStr));
+                    if (!context.mounted) return;
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Export JSON copié'),
+                        content: SizedBox(
+                          width: 420,
+                          child: SingleChildScrollView(
+                            child: SelectableText(
+                              jsonStr,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Fermer'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+          ),
+          IconButton(
+            key: const Key('btn_import_history'),
+            tooltip: 'Importer JSON',
+            icon: const Icon(Icons.download_rounded),
+            onPressed: () => _showImportDialog(context, notifier),
+          ),
+        ],
+      ),
       body: ResponsiveBody(
         child: history.isEmpty
             ? const Center(
                 child: Text(
-                  'Aucune partie terminée dans cette session.\n(La sauvegarde persistante et l\'export JSON arrivent en Phase 7.)',
+                  'Aucune partie enregistrée.\nUtilisez le bouton d\'import en haut à droite si vous avez une sauvegarde JSON.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: GilousColors.textMuted),
                 ),
@@ -52,6 +97,88 @@ class HistoryScreen extends ConsumerWidget {
                 },
               ),
       ),
+    );
+  }
+
+  Future<void> _showImportDialog(
+    BuildContext context,
+    LocalHistoryNotifier notifier,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ImportHistoryDialog(
+        notifier: notifier,
+        parentContext: context,
+      ),
+    );
+  }
+}
+
+class _ImportHistoryDialog extends StatefulWidget {
+  const _ImportHistoryDialog({
+    required this.notifier,
+    required this.parentContext,
+  });
+
+  final LocalHistoryNotifier notifier;
+  final BuildContext parentContext;
+
+  @override
+  State<_ImportHistoryDialog> createState() => _ImportHistoryDialogState();
+}
+
+class _ImportHistoryDialogState extends State<_ImportHistoryDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Importer un historique JSON'),
+      content: SizedBox(
+        width: 420,
+        child: TextField(
+          key: const Key('input_import_json'),
+          controller: _controller,
+          maxLines: 8,
+          decoration: const InputDecoration(
+            hintText: 'Collez ici le JSON exporté...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annuler'),
+        ),
+        ElevatedButton(
+          key: const Key('btn_confirm_import_json'),
+          onPressed: () {
+            try {
+              final added = widget.notifier.importJson(_controller.text);
+              Navigator.of(context).pop();
+              if (widget.parentContext.mounted) {
+                ScaffoldMessenger.of(widget.parentContext).showSnackBar(
+                  SnackBar(content: Text('$added partie(s) importée(s).')),
+                );
+              }
+            } catch (e) {
+              if (widget.parentContext.mounted) {
+                ScaffoldMessenger.of(widget.parentContext).showSnackBar(
+                  SnackBar(content: Text('JSON invalide : $e')),
+                );
+              }
+            }
+          },
+          child: const Text('Importer'),
+        ),
+      ],
     );
   }
 }

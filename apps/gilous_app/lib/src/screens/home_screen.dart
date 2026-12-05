@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
 import '../widgets/responsive_scaffold.dart';
+import 'game_flow_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -16,6 +17,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     final dictAsync = ref.watch(dictionaryProvider);
+    final savedMatch = ref.watch(savedActiveMatchProvider);
     final avatar = avatarById(profile.avatarId);
 
     return Scaffold(
@@ -112,6 +114,33 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const Spacer(),
+            if (savedMatch != null && dictAsync.hasValue) ...<Widget>[
+              OutlinedButton.icon(
+                key: const Key('btn_resume_match'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GilousColors.lemonAccent,
+                  side: const BorderSide(color: GilousColors.lemonAccent),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  ref.read(localMatchProvider.notifier).resumeSavedMatch(
+                        dict: dictAsync.requireValue,
+                        saved: savedMatch,
+                      );
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GameFlowScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.restore_rounded),
+                label: const Text('Reprendre la partie sauvegardée'),
+              ),
+              const SizedBox(height: 10),
+            ],
             ElevatedButton.icon(
               key: const Key('btn_create_match'),
               onPressed: dictAsync.hasValue

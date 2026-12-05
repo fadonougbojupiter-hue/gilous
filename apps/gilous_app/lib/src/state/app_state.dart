@@ -6,6 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 
+import '../services/local_storage_service.dart';
+import '../services/sound_service.dart';
+
+final localStorageProvider = Provider<LocalStorageService>((ref) {
+  return LocalStorageService();
+});
+
+final soundServiceProvider = Provider<SoundService>((ref) {
+  final s = SoundService();
+  ref.onDispose(s.dispose);
+  return s;
+});
+
 class AppSettings {
   const AppSettings({
     this.soundsEnabled = true,
@@ -30,17 +43,48 @@ class AppSettings {
 }
 
 class SettingsNotifier extends StateNotifier<AppSettings> {
-  SettingsNotifier() : super(const AppSettings());
+  SettingsNotifier(this._storage) : super(const AppSettings()) {
+    _restore();
+  }
 
-  void toggleSounds(bool v) => state = state.copyWith(soundsEnabled: v);
-  void toggleVibrations(bool v) => state = state.copyWith(vibrationsEnabled: v);
-  void toggleHighContrast(bool v) =>
-      state = state.copyWith(highContrastTheme: v);
+  final LocalStorageService _storage;
+
+  Future<void> _restore() async {
+    final loaded = await _storage.loadSettings();
+    state = AppSettings(
+      soundsEnabled: loaded.sounds,
+      vibrationsEnabled: loaded.vibrations,
+      highContrastTheme: loaded.highContrast,
+    );
+  }
+
+  void toggleSounds(bool v) {
+    state = state.copyWith(soundsEnabled: v);
+    _save();
+  }
+
+  void toggleVibrations(bool v) {
+    state = state.copyWith(vibrationsEnabled: v);
+    _save();
+  }
+
+  void toggleHighContrast(bool v) {
+    state = state.copyWith(highContrastTheme: v);
+    _save();
+  }
+
+  void _save() {
+    _storage.saveSettings(
+      sounds: state.soundsEnabled,
+      vibrations: state.vibrationsEnabled,
+      highContrast: state.highContrastTheme,
+    );
+  }
 }
 
 final settingsProvider =
     StateNotifierProvider<SettingsNotifier, AppSettings>((ref) {
-  return SettingsNotifier();
+  return SettingsNotifier(ref.read(localStorageProvider));
 });
 
 class PlayerProfile {
@@ -59,17 +103,27 @@ class PlayerProfile {
 }
 
 class ProfileNotifier extends StateNotifier<PlayerProfile> {
-  ProfileNotifier() : super(const PlayerProfile());
+  ProfileNotifier(this._storage) : super(const PlayerProfile()) {
+    _restore();
+  }
+
+  final LocalStorageService _storage;
+
+  Future<void> _restore() async {
+    final loaded = await _storage.loadProfile();
+    state = PlayerProfile(pseudo: loaded.pseudo, avatarId: loaded.avatarId);
+  }
 
   void update({required String pseudo, required int avatarId}) {
     final clean = pseudo.trim().isEmpty ? 'Joueur 1' : pseudo.trim();
     state = PlayerProfile(pseudo: clean, avatarId: avatarId);
+    _storage.saveProfile(pseudo: clean, avatarId: avatarId);
   }
 }
 
 final profileProvider =
     StateNotifierProvider<ProfileNotifier, PlayerProfile>((ref) {
-  return ProfileNotifier();
+  return ProfileNotifier(ref.read(localStorageProvider));
 });
 
 /// Charge le dictionnaire hors ligne embarque dans l'application (Section 9).
@@ -84,16 +138,51 @@ final dictionaryProvider = FutureProvider<FrenchDictionary>((ref) async {
   );
 });
 
+final savedActiveMatchProvider = StateProvider<MatchSnapshot?>((ref) => null);
+
 final localHistoryProvider =
     StateNotifierProvider<LocalHistoryNotifier, List<MatchSnapshot>>((ref) {
-  return LocalHistoryNotifier();
+  return LocalHistoryNotifier(ref, ref.read(localStorageProvider));
 });
 
 class LocalHistoryNotifier extends StateNotifier<List<MatchSnapshot>> {
-  LocalHistoryNotifier() : super(const <MatchSnapshot>[]);
+  LocalHistoryNotifier(this._ref, this._storage)
+      : super(const <MatchSnapshot>[]) {
+    _restore();
+  }
+
+  final Ref _ref;
+  final LocalStorageService _storage;
+
+  Future<void> _restore() async {
+    final list = await _storage.loadHistory();
+    if (list.isNotEmpty) state = list;
+    final active = await _storage.loadActiveMatch();
+    if (active != null &&
+        active.status != MatchStatus.finished &&
+        active.status != MatchStatus.forfeited) {
+      _ref.read(savedActiveMatchProvider.notifier).state = active;
+    }
+  }
 
   void addMatch(MatchSnapshot snapshot) {
+    if (state.any((m) => m.matchId == snapshot.matchId)) return;
     state = <MatchSnapshot>[snapshot, ...state];
+    _storage.saveHistory(state);
+  }
+
+  String exportJson() => LocalStorageService.exportHistoryJson(state);
+
+  int importJson(String raw) {
+    final parsed = LocalStorageService.parseHistoryJson(raw);
+    final existingIds = state.map((m) => m.matchId).toSet();
+    final added =
+        parsed.where((m) => !existingIds.contains(m.matchId)).toList();
+    if (added.isNotEmpty) {
+      state = <MatchSnapshot>[...added, ...state];
+      _storage.saveHistory(state);
+    }
+    return added.length;
   }
 }
 
@@ -128,6 +217,12 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   Timer? _timer;
   DateTime? _searchPhaseStartOverride;
   bool _recordedInHistory = false;
+  String? _lastSavedPhaseKey;
+
+  void _playSound(GilousSound sound) {
+    final enabled = _ref.read(settingsProvider).soundsEnabled;
+    _ref.read(soundServiceProvider).play(sound, enabled: enabled);
+  }
 
   void startLocalMatch({
     required FrenchDictionary dict,
@@ -138,6 +233,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   }) {
     _timer?.cancel();
     _recordedInHistory = false;
+    _lastSavedPhaseKey = null;
     _dict = dict;
     final now = DateTime.now().toUtc();
     final engine = GameEngine(
@@ -155,23 +251,61 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _engine = engine;
     _searchPhaseStartOverride = null;
 
+    final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     state = LocalMatchUiState(
-      snapshot: engine.snapshot(),
+      snapshot: snap,
       showingCoinToss: true,
       now: now,
     );
+  }
+
+  void resumeSavedMatch({
+    required FrenchDictionary dict,
+    required MatchSnapshot saved,
+  }) {
+    _timer?.cancel();
+    _recordedInHistory = false;
+    _lastSavedPhaseKey = null;
+    _dict = dict;
+    final engine = GameEngine.fromSnapshot(
+      snapshot: saved,
+      wordExists: dict.containsNormalized,
+      pickTiebreakWord: dict.pickTiebreakWord,
+    );
+    _engine = engine;
+    final now = DateTime.now().toUtc();
+    _searchPhaseStartOverride = null;
+
+    final snap = engine.snapshot();
+    if (snap.currentRound?.phase == RoundPhase.searching) {
+      final pendingPlayer = snap.players.firstWhere(
+        (p) => !snap.currentRound!.submissionsByPlayer.containsKey(p.id),
+        orElse: () => snap.players.first,
+      );
+      state = LocalMatchUiState(
+        snapshot: snap,
+        handoffTargetPlayerId: pendingPlayer.id,
+        handoffReason:
+            'Reprise de la partie : passez l\'appareil à ${pendingPlayer.pseudo}.',
+        now: now,
+      );
+    } else {
+      state = LocalMatchUiState(snapshot: snap, now: now);
+    }
+    _startTicker();
   }
 
   void confirmCoinToss() {
     final engine = _engine;
     final cur = state;
     if (engine == null || cur == null) return;
-    // Reinitialise le debut de phase apres l'ecran de tirage au sort.
     final now = DateTime.now().toUtc();
     final round = engine.currentRound;
     if (round != null && round.phase == RoundPhase.announcing) {
       _resetCurrentPhaseStart(now);
     }
+    _playSound(GilousSound.tile);
     state = LocalMatchUiState(
       snapshot: engine.snapshot(),
       showingCoinToss: false,
@@ -230,11 +364,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       final engine = _engine;
       final cur = state;
       if (engine == null || cur == null || cur.showingCoinToss) return;
-      // Pause pendant les ecrans de passation d'appareil.
       if (cur.handoffTargetPlayerId != null) return;
 
       final now = DateTime.now().toUtc();
-      // En recherche locale ou mort subite 2 joueurs sur 1 appareil, on gere le chrono par joueur actif.
       final round = engine.currentRound;
       final isLocalSearching = (engine.status == MatchStatus.playing &&
               round != null &&
@@ -266,10 +398,10 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       engine.tick(now);
       final afterSnap = engine.snapshot();
       final afterRound = afterSnap.currentRound;
+      _persistOnPhaseChange(afterSnap);
       if (afterRound != null &&
           afterRound.phase == RoundPhase.searching &&
           prevPicks < 9) {
-        // Transition automatique apres 9e lettre par timeout -> passation J1 !
         _enterSearchHandoff(afterSnap, now);
         return;
       }
@@ -304,8 +436,11 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     if (announcerId == null) return;
     final now = DateTime.now().toUtc();
     final res = engine.announceCategory(announcerId, category, now);
+    if (res.accepted) _playSound(GilousSound.tile);
+    final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     state = LocalMatchUiState(
-      snapshot: engine.snapshot(),
+      snapshot: snap,
       feedbackMessage: res.accepted ? null : res.message,
       now: now,
     );
@@ -319,7 +454,13 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     if (chooserId == null) return;
     final now = DateTime.now().toUtc();
     final res = engine.pickLetter(chooserId, letter, now);
+    if (res.penaltyApplied) {
+      _playSound(GilousSound.penalty);
+    } else if (res.accepted) {
+      _playSound(GilousSound.tile);
+    }
     final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     if (snap.currentRound?.phase == RoundPhase.searching) {
       _enterSearchHandoff(snap, now);
       return;
@@ -340,6 +481,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     }
     final now = DateTime.now().toUtc();
     _searchPhaseStartOverride = now;
+    _playSound(GilousSound.tile);
     state = LocalMatchUiState(
       snapshot: engine.snapshot(),
       activeSearchPlayerId: cur.handoffTargetPlayerId,
@@ -368,7 +510,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     if (engine.status == MatchStatus.tiebreak &&
         engine.tiebreak?.stage == TiebreakStage.suddenDeath) {
       engine.submitTiebreak(activePid, rawWord, now);
+      _playSound(GilousSound.valid);
       final snap = engine.snapshot();
+      _persistOnPhaseChange(snap);
       if (snap.status == MatchStatus.tiebreak &&
           snap.tiebreak!.suddenDeathSubmissions.length == 1) {
         final nextPlayer = snap.players.firstWhere((p) => p.id != activePid);
@@ -388,9 +532,10 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     }
 
     engine.submitWord(activePid, rawWord, now);
+    _playSound(GilousSound.valid);
     final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     if (snap.currentRound?.phase == RoundPhase.searching) {
-      // Le premier joueur a valide -> passation au second joueur (Section 3.1).
       final nextPlayer = snap.players.firstWhere((p) => p.id != activePid);
       _searchPhaseStartOverride = null;
       state = LocalMatchUiState(
@@ -413,6 +558,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final now = DateTime.now().toUtc();
     final res = engine.submitTiebreak(playerId, guess, now);
     final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     _checkHistory(snap);
     state = LocalMatchUiState(
       snapshot: snap,
@@ -428,6 +574,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final now = DateTime.now().toUtc();
     engine.advanceFromRoundSummary(now);
     final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
     _checkHistory(snap);
     if (snap.status == MatchStatus.tiebreak &&
         snap.tiebreak?.stage == TiebreakStage.suddenDeath) {
@@ -444,11 +591,29 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     state = LocalMatchUiState(snapshot: snap, now: now);
   }
 
+  void _persistOnPhaseChange(MatchSnapshot snap) {
+    final isDone = snap.status == MatchStatus.finished ||
+        snap.status == MatchStatus.forfeited;
+    if (isDone) {
+      _lastSavedPhaseKey = null;
+      _ref.read(savedActiveMatchProvider.notifier).state = null;
+      _ref.read(localStorageProvider).saveActiveMatch(null);
+      return;
+    }
+    final key =
+        '${snap.status.name}:${snap.currentRound?.roundNumber}:${snap.currentRound?.phase.name}:${snap.currentRound?.picks.length}:${snap.currentRound?.submissionsByPlayer.length}:${snap.tiebreak?.stage.name}:${snap.tiebreak?.attemptNumber}';
+    if (key == _lastSavedPhaseKey) return;
+    _lastSavedPhaseKey = key;
+    _ref.read(savedActiveMatchProvider.notifier).state = snap;
+    _ref.read(localStorageProvider).saveActiveMatch(snap);
+  }
+
   void _checkHistory(MatchSnapshot snap) {
     if (!_recordedInHistory &&
         (snap.status == MatchStatus.finished ||
             snap.status == MatchStatus.forfeited)) {
       _recordedInHistory = true;
+      _playSound(GilousSound.victory);
       _ref.read(localHistoryProvider.notifier).addMatch(snap);
     }
   }
