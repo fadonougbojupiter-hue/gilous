@@ -1,0 +1,54 @@
+name: CI A À Z GILOUS
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  test-dart-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - name: Analyse et tests paquets Dart
+        run: |
+          for pkg in packages/gilous_engine packages/gilous_dict packages/gilous_net packages/gilous_server; do
+            echo "=== $pkg ==="
+            (cd "$pkg" && dart pub get && dart analyze && dart test)
+          done
+
+  test-and-build-web-android:
+    runs-on: ubuntu-latest
+    needs: test-dart-packages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Tests et build Web
+        run: |
+          cd apps/gilous_app
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web
+      - name: Build APK de test Android (non signe)
+        run: |
+          cd apps/gilous_app
+          flutter build apk --debug
+
+  build-apple:
+    runs-on: macos-latest
+    needs: test-dart-packages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build macOS et iOS sans signature
+        run: |
+          cd apps/gilous_app
+          flutter pub get
+          flutter build macos --debug
+          flutter build ios --no-codesign
