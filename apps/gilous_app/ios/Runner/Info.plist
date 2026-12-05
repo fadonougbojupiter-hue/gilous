@@ -57,6 +57,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>A À Z GILOUS utilise la caméra pour scanner le QR code d'une partie locale.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>A À Z GILOUS utilise le Bluetooth LE pour jouer à deux sans Internet.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>A À Z GILOUS annonce la partie en Bluetooth LE pour que votre adversaire se connecte.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

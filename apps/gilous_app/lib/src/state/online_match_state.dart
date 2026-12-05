@@ -5,6 +5,7 @@ import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_net/gilous_net.dart';
 
+import '../services/ble_service.dart';
 import '../services/wifi_local_service.dart';
 import 'app_state.dart';
 
@@ -17,6 +18,15 @@ final wifiBridgeProvider = Provider<WifiLocalPlatformBridge>((ref) {
   return bridge;
 });
 
+final bleBridgeProvider = Provider<BlePlatformBridge>((ref) {
+  final bridge = createBlePlatformBridge();
+  ref.onDispose(() {
+    bridge.stopScan();
+    bridge.stopHost();
+  });
+  return bridge;
+});
+
 class OnlineMatchUiState {
   const OnlineMatchUiState({
     required this.transportState,
@@ -24,6 +34,7 @@ class OnlineMatchUiState {
     this.playerId,
     this.roomCode,
     this.wifiHostInfo,
+    this.isBleHost = false,
     this.errorMessage,
     this.infoMessage,
     this.readySent = false,
@@ -35,6 +46,7 @@ class OnlineMatchUiState {
   final String? playerId;
   final String? roomCode;
   final WifiHostInfo? wifiHostInfo;
+  final bool isBleHost;
   final String? errorMessage;
   final String? infoMessage;
   final bool readySent;
@@ -53,12 +65,92 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
 
   Uri? _serverUri;
   WifiHostInfo? _wifiHostInfo;
+  Future<void> Function()? _bleStopHost;
   String? _sessionToken;
   String? _pseudo;
   int _avatarId = 1;
   int _seq = 1;
   bool _historySaved = false;
   bool _manualClose = false;
+
+  Future<void> hostBleMatch({
+    required FrenchDictionary dictionary,
+    required String pseudo,
+    required int avatarId,
+    required int totalRounds,
+  }) async {
+    await leave();
+    final bridge = _ref.read(bleBridgeProvider);
+    try {
+      final session = await bridge.startHost(
+        dictionary: dictionary,
+        totalRounds: totalRounds,
+        hostPseudo: pseudo,
+      );
+      _bleStopHost = session.stop;
+      await _startSession(
+        serverUri: Uri.parse('ble://local'),
+        pseudo: pseudo,
+        avatarId: avatarId,
+        isBleHost: true,
+        initialJoin: ProtocolMessage(
+          type: MessageType.join,
+          matchId: session.roomCode,
+          seq: _seq++,
+          payload: <String, dynamic>{
+            'action': 'join',
+            'pseudo': pseudo,
+            'avatarId': avatarId,
+          },
+        ),
+        transportFactory: (_) => session.localTransport,
+      );
+    } catch (e) {
+      state = OnlineMatchUiState(
+        transportState: TransportState.disconnected,
+        errorMessage: e.toString(),
+        now: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  Future<void> joinBleMatch({
+    required DiscoveredBleHost device,
+    required String pseudo,
+    required int avatarId,
+  }) async {
+    await leave();
+    final bridge = _ref.read(bleBridgeProvider);
+    try {
+      state = OnlineMatchUiState(
+        transportState: TransportState.connecting,
+        now: DateTime.now().toUtc(),
+      );
+      final transport = await bridge.connectToHost(device);
+      await _startSession(
+        serverUri: Uri.parse('ble://${device.id}'),
+        pseudo: pseudo,
+        avatarId: avatarId,
+        initialJoin: ProtocolMessage(
+          type: MessageType.join,
+          matchId: 'BLE',
+          seq: _seq++,
+          payload: <String, dynamic>{
+            'action': 'join',
+            'pseudo': pseudo,
+            'avatarId': avatarId,
+          },
+        ),
+        transportFactory: (_) => transport,
+      );
+    } catch (e) {
+      state = OnlineMatchUiState(
+        transportState: TransportState.disconnected,
+        errorMessage: 'Connexion Bluetooth impossible : $e',
+        now: DateTime.now().toUtc(),
+      );
+    }
+  }
 
   Future<void> hostWifiMatch({
     required FrenchDictionary dictionary,
@@ -161,9 +253,10 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     required int avatarId,
     required ProtocolMessage initialJoin,
     WifiHostInfo? wifiHostInfo,
+    bool isBleHost = false,
     GameTransport Function(Uri)? transportFactory,
   }) async {
-    await leave(keepHost: wifiHostInfo != null);
+    await leave(keepHost: wifiHostInfo != null || isBleHost);
     _manualClose = false;
     _historySaved = false;
     _serverUri = serverUri;
@@ -178,6 +271,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
       transportState: TransportState.connecting,
       roomCode: initialJoin.matchId.isEmpty ? null : initialJoin.matchId,
       wifiHostInfo: wifiHostInfo,
+      isBleHost: isBleHost,
       now: DateTime.now().toUtc(),
     );
 
@@ -190,12 +284,15 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
         playerId: cur.playerId,
         roomCode: cur.roomCode,
         wifiHostInfo: cur.wifiHostInfo,
+        isBleHost: cur.isBleHost,
         errorMessage: cur.errorMessage,
         infoMessage: cur.infoMessage,
         readySent: cur.readySent,
         now: cur.now,
       );
-      if (ts == TransportState.disconnected && !_manualClose) {
+      if (ts == TransportState.disconnected &&
+          !_manualClose &&
+          serverUri.scheme != 'ble') {
         _scheduleReconnect(transportFactory);
       }
     });
@@ -240,6 +337,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           playerId: msg.playerId ?? cur.playerId,
           roomCode: snap.matchId,
           wifiHostInfo: cur.wifiHostInfo,
+          isBleHost: cur.isBleHost,
           readySent: false,
           now: now,
         );
@@ -262,6 +360,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           playerId: cur.playerId,
           roomCode: cur.roomCode,
           wifiHostInfo: cur.wifiHostInfo,
+          isBleHost: cur.isBleHost,
           infoMessage: info ?? cur.infoMessage,
           readySent: cur.readySent,
           now: now,
@@ -273,6 +372,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           playerId: cur.playerId,
           roomCode: cur.roomCode,
           wifiHostInfo: cur.wifiHostInfo,
+          isBleHost: cur.isBleHost,
           errorMessage: msg.payload['message'] as String? ?? 'Erreur serveur.',
           readySent: cur.readySent,
           now: now,
@@ -316,6 +416,7 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
         playerId: cur.playerId,
         roomCode: cur.roomCode,
         wifiHostInfo: cur.wifiHostInfo,
+        isBleHost: cur.isBleHost,
         errorMessage: cur.errorMessage,
         infoMessage: cur.infoMessage,
         readySent: cur.readySent,
@@ -446,6 +547,11 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     if (!keepHost && _wifiHostInfo != null) {
       _wifiHostInfo = null;
       await _ref.read(wifiBridgeProvider).stopHost();
+    }
+    if (!keepHost && _bleStopHost != null) {
+      final stopBle = _bleStopHost;
+      _bleStopHost = null;
+      await stopBle?.call();
     }
     state = null;
     unawaited(msgSub?.cancel());

@@ -129,7 +129,9 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                     Text(
                       hostInfo != null
                           ? 'Hôte Wi-Fi local actif'
-                          : 'Salle d\'attente',
+                          : (ui.isBleHost
+                              ? 'Hôte Bluetooth LE actif'
+                              : 'Salle d\'attente'),
                       style: const TextStyle(color: GilousColors.textMuted),
                     ),
                     const SizedBox(height: 10),

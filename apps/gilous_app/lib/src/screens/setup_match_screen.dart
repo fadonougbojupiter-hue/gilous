@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 
+import '../services/ble_service.dart';
 import '../services/wifi_local_service.dart';
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
@@ -11,7 +12,7 @@ import 'game_flow_screen.dart';
 import 'online_game_screen.dart';
 import 'qr_scan_screen.dart';
 
-enum _SetupTransportMode { localOneDevice, wifiLocal, internet }
+enum _SetupTransportMode { localOneDevice, wifiLocal, bluetooth, internet }
 
 class SetupMatchScreen extends ConsumerStatefulWidget {
   const SetupMatchScreen({super.key, this.initialJoinTab = false});
@@ -30,6 +31,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
   int _selectedRounds = 3;
   _SetupTransportMode _mode = _SetupTransportMode.localOneDevice;
   Stream<List<DiscoveredWifiHost>>? _mdnsStream;
+  Stream<List<DiscoveredBleHost>>? _bleScanStream;
 
   @override
   void initState() {
@@ -54,10 +56,18 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
   }
 
   void _ensureDiscoveryStarted() {
-    if (_mdnsStream == null &&
-        widget.initialJoinTab &&
-        _mode == _SetupTransportMode.wifiLocal) {
+    if (widget.initialJoinTab &&
+        _mode == _SetupTransportMode.wifiLocal &&
+        _mdnsStream == null) {
       _mdnsStream = ref.read(wifiBridgeProvider).discoverHosts();
+    }
+    if (widget.initialJoinTab &&
+        _mode == _SetupTransportMode.bluetooth &&
+        _bleScanStream == null) {
+      final ble = ref.read(bleBridgeProvider);
+      if (ble.checkGuestSupport().supported) {
+        _bleScanStream = ble.scanHosts();
+      }
     }
   }
 
@@ -66,6 +76,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     final dict = ref.watch(dictionaryProvider).valueOrNull;
     final profile = ref.watch(profileProvider);
     final wifiBridge = ref.watch(wifiBridgeProvider);
+    final bleBridge = ref.watch(bleBridgeProvider);
     const rules = RulesConfig.provisional();
 
     _ensureDiscoveryStarted();
@@ -94,24 +105,34 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                           ButtonSegment<_SetupTransportMode>(
                             value: _SetupTransportMode.wifiLocal,
                             icon: Icon(Icons.wifi_rounded),
-                            label: Text('Wi-Fi local'),
+                            label: Text('Wi-Fi'),
+                          ),
+                          ButtonSegment<_SetupTransportMode>(
+                            value: _SetupTransportMode.bluetooth,
+                            icon: Icon(Icons.bluetooth_rounded),
+                            label: Text('Bluetooth'),
                           ),
                         ]
                       : const <ButtonSegment<_SetupTransportMode>>[
                           ButtonSegment<_SetupTransportMode>(
                             value: _SetupTransportMode.localOneDevice,
                             icon: Icon(Icons.phonelink_ring_rounded),
-                            label: Text('1 appareil'),
+                            label: Text('1 app.'),
                           ),
                           ButtonSegment<_SetupTransportMode>(
                             value: _SetupTransportMode.wifiLocal,
                             icon: Icon(Icons.wifi_rounded),
-                            label: Text('Wi-Fi local'),
+                            label: Text('Wi-Fi'),
+                          ),
+                          ButtonSegment<_SetupTransportMode>(
+                            value: _SetupTransportMode.bluetooth,
+                            icon: Icon(Icons.bluetooth_rounded),
+                            label: Text('BLE'),
                           ),
                           ButtonSegment<_SetupTransportMode>(
                             value: _SetupTransportMode.internet,
                             icon: Icon(Icons.public_rounded),
-                            label: Text('Internet'),
+                            label: Text('Web'),
                           ),
                         ],
                   selected: <_SetupTransportMode>{_mode},
@@ -134,12 +155,206 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               else if (!widget.initialJoinTab &&
                   _mode == _SetupTransportMode.wifiLocal)
                 _buildWifiHostCard(context, dict, profile, wifiBridge, rules)
+              else if (_mode == _SetupTransportMode.bluetooth)
+                _buildBluetoothCard(context, dict, profile, bleBridge, rules)
               else
                 _buildRemoteCard(context, profile, wifiBridge, rules),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildBluetoothCard(
+    BuildContext context,
+    dynamic dict,
+    PlayerProfile profile,
+    BlePlatformBridge bleBridge,
+    RulesConfig rules,
+  ) {
+    final isHost = !widget.initialJoinTab;
+    final check =
+        isHost ? bleBridge.checkHostSupport() : bleBridge.checkGuestSupport();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.bluetooth_rounded,
+                  color: GilousColors.lemonAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isHost
+                        ? 'Héberger en Bluetooth LE (sans Internet)'
+                        : 'Rejoindre en Bluetooth LE',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (!check.supported) ...<Widget>[
+              Text(
+                check.reason ?? 'Bluetooth LE non disponible sur cette plateforme.',
+                style: const TextStyle(color: GilousColors.penaltyRed),
+              ),
+              const SizedBox(height: 12),
+              _buildFallbackButtons(),
+            ] else if (isHost) ...<Widget>[
+              if (check.reason != null) ...<Widget>[
+                Text(
+                  check.reason!,
+                  style: const TextStyle(
+                    color: GilousColors.lemonAccent,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              const Text(
+                'Annonce un service GATT GILOUS à proximité. Les messages sont automatiquement découpés selon le MTU.',
+                style: TextStyle(color: GilousColors.textMuted, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Nombre de manches',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              _roundSelector(rules),
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                key: const Key('btn_host_ble'),
+                onPressed: dict == null
+                    ? null
+                    : () async {
+                        await ref
+                            .read(onlineMatchProvider.notifier)
+                            .hostBleMatch(
+                              dictionary: dict,
+                              pseudo: profile.pseudo,
+                              avatarId: profile.avatarId,
+                              totalRounds: _selectedRounds,
+                            );
+                        if (context.mounted) {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const OnlineGameScreen(),
+                            ),
+                          );
+                        }
+                      },
+                icon: const Icon(Icons.bluetooth_searching_rounded),
+                label: const Text('Créer l\'hôte Bluetooth'),
+              ),
+            ] else ...<Widget>[
+              StreamBuilder<List<DiscoveredBleHost>>(
+                stream: _bleScanStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          '${snapshot.error}',
+                          style: const TextStyle(color: GilousColors.penaltyRed),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildFallbackButtons(),
+                      ],
+                    );
+                  }
+                  final devices =
+                      snapshot.data ?? const <DiscoveredBleHost>[];
+                  if (devices.isEmpty) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const Text(
+                          'Recherche d\'hôtes GILOUS en Bluetooth LE...',
+                          style: TextStyle(color: GilousColors.textMuted),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _bleScanStream = bleBridge.scanHosts();
+                            });
+                          },
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Relancer le scan'),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: devices
+                        .map(
+                          (d) => ListTile(
+                            leading: const Icon(
+                              Icons.bluetooth_connected_rounded,
+                              color: GilousColors.lemonAccent,
+                            ),
+                            title: Text(d.name),
+                            subtitle: Text(d.id),
+                            trailing: const Icon(Icons.login_rounded),
+                            onTap: () async {
+                              await ref
+                                  .read(onlineMatchProvider.notifier)
+                                  .joinBleMatch(
+                                    device: d,
+                                    pseudo: profile.pseudo,
+                                    avatarId: profile.avatarId,
+                                  );
+                              if (context.mounted) {
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const OnlineGameScreen(),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackButtons() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        OutlinedButton.icon(
+          key: const Key('btn_fallback_wifi'),
+          onPressed: () =>
+              setState(() => _mode = _SetupTransportMode.wifiLocal),
+          icon: const Icon(Icons.wifi_rounded),
+          label: const Text('Passer en Wi-Fi local'),
+        ),
+        OutlinedButton.icon(
+          key: const Key('btn_fallback_internet'),
+          onPressed: () =>
+              setState(() => _mode = _SetupTransportMode.internet),
+          icon: const Icon(Icons.public_rounded),
+          label: const Text('Passer en Internet'),
+        ),
+      ],
     );
   }
 
@@ -170,13 +385,20 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            if (!wifiBridge.canHost)
+            if (!wifiBridge.canHost) ...<Widget>[
               const Text(
                 'Un navigateur web ne peut pas héberger de serveur local (Section 8.B). '
                 'Utilisez l\'application mobile/desktop pour héberger, ou rejoignez un hôte existant.',
                 style: TextStyle(color: GilousColors.penaltyRed),
-              )
-            else ...<Widget>[
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _mode = _SetupTransportMode.internet),
+                icon: const Icon(Icons.public_rounded),
+                label: const Text('Passer en Internet'),
+              ),
+            ] else ...<Widget>[
               const Text(
                 'Lance un serveur WebSocket + HTTP local, annonce la partie via mDNS et affiche un QR code pour votre adversaire (application ou navigateur).',
                 style: TextStyle(color: GilousColors.textMuted, fontSize: 13),
@@ -288,11 +510,13 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                               leading: const Icon(Icons.wifi_rounded,
                                   color: GilousColors.lemonAccent),
                               title: Text(h.name),
-                              subtitle: Text('${h.host}:${h.port} · ${h.roomCode}'),
+                              subtitle:
+                                  Text('${h.host}:${h.port} · ${h.roomCode}'),
                               trailing: const Icon(Icons.login_rounded),
                               onTap: () {
                                 setState(() {
-                                  _serverUrlController.text = h.wsUri.toString();
+                                  _serverUrlController.text =
+                                      h.wsUri.toString();
                                   _codeController.text = h.roomCode;
                                 });
                               },
