@@ -41,23 +41,58 @@ String? normalizeFrenchWord(String raw) {
   return buffer.toString();
 }
 
+/// Résultat d'un meilleur mot avec sa forme accentuée pour affichage et ses points.
+class BestWord {
+  const BestWord({
+    required this.normalizedWord,
+    required this.displayWord,
+    required this.points,
+  });
+
+  final String normalizedWord;
+  final String displayWord;
+  final int points;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'normalizedWord': normalizedWord,
+        'displayWord': displayWord,
+        'points': points,
+      };
+}
+
 /// Dictionnaire francais hors ligne (mots normalises de 1 a 9 lettres + departage).
+/// Conserve aussi la forme accentuée pour l'affichage des meilleurs mots (Section 9, A10).
 class FrenchDictionary {
-  FrenchDictionary.fromSets({
-    required Set<String> words,
+  FrenchDictionary.fromData({
+    required Map<String, String> wordsWithDisplay,
     required List<String> tiebreakWords,
-  })  : _words = Set<String>.unmodifiable(words),
+  })  : _words = Map<String, String>.unmodifiable(wordsWithDisplay),
         _tiebreakWords = List<String>.unmodifiable(tiebreakWords);
 
   factory FrenchDictionary.fromGzipBytes(
     List<int> dictGzipBytes, {
     List<int>? tiebreakGzipBytes,
+    List<int>? displayWordsGzipBytes,
   }) {
-    final dictSet = _decodeGzipLines(dictGzipBytes).toSet();
+    final wordsWithDisplay = <String, String>{};
+    if (displayWordsGzipBytes != null) {
+      final lines = _decodeGzipLines(displayWordsGzipBytes);
+      for (final line in lines) {
+        final parts = line.split('\t');
+        if (parts.length == 2) {
+          wordsWithDisplay[parts[0]] = parts[1];
+        }
+      }
+    } else {
+      // Fallback: utilise la forme normalisée comme forme d'affichage.
+      for (final w in _decodeGzipLines(dictGzipBytes)) {
+        wordsWithDisplay[w] = w;
+      }
+    }
     final tbList = tiebreakGzipBytes == null
         ? const <String>[]
         : _decodeGzipLines(tiebreakGzipBytes).toList();
-    return FrenchDictionary.fromSets(words: dictSet, tiebreakWords: tbList);
+    return FrenchDictionary.fromData(wordsWithDisplay: wordsWithDisplay, tiebreakWords: tbList);
   }
 
   static Iterable<String> _decodeGzipLines(List<int> gzipBytes) {
@@ -69,20 +104,22 @@ class FrenchDictionary {
         .where((line) => line.isNotEmpty);
   }
 
-  final Set<String> _words;
+  final Map<String, String> _words; // normalized -> display (accented) form
   final List<String> _tiebreakWords;
 
   int get wordCount => _words.length;
   int get tiebreakCount => _tiebreakWords.length;
 
   bool containsNormalized(String normalizedWord) =>
-      _words.contains(normalizedWord);
+      _words.containsKey(normalizedWord);
 
   bool containsRaw(String rawWord) {
     final norm = normalizeFrenchWord(rawWord);
     if (norm == null || norm.isEmpty || norm.length > 9) return false;
-    return _words.contains(norm);
+    return _words.containsKey(norm);
   }
+
+  String? getDisplayWord(String normalizedWord) => _words[normalizedWord];
 
   String? pickTiebreakWord(
     Random rng, {
@@ -100,5 +137,59 @@ class FrenchDictionary {
         .toList();
     if (candidates.isEmpty) return null;
     return candidates[rng.nextInt(candidates.length)];
+  }
+
+  /// Retourne les 5 meilleurs mots possibles avec les lettres données (Section 9, A10).
+  /// Trie par points décroissants, puis ordre alphabétique sur la forme normalisée.
+  List<BestWord> findBestWords(
+    List<String> letters, {
+    required int nineLetterBonusPoints,
+    required int pointsPerLetter,
+    int maxResults = 5,
+  }) {
+    if (letters.length != 9) return const <BestWord>[];
+
+    final counts = List<int>.filled(26, 0);
+    for (final letter in letters) {
+      if (letter.length != 1) continue;
+      final idx = letter.codeUnitAt(0) - 65;
+      if (idx >= 0 && idx < 26) counts[idx]++;
+    }
+
+    final candidates = <BestWord>[];
+    for (final entry in _words.entries) {
+      final normWord = entry.key;
+      if (normWord.isEmpty || normWord.length > 9) continue;
+
+      var ok = true;
+      final wordCounts = List<int>.filled(26, 0);
+      for (var i = 0; i < normWord.length; i++) {
+        final idx = normWord.codeUnitAt(i) - 65;
+        if (idx < 0 || idx >= 26) { ok = false; break; }
+        wordCounts[idx]++;
+        if (wordCounts[idx] > counts[idx]) { ok = false; break; }
+      }
+      if (!ok) continue;
+
+      final points = normWord.length == 9
+          ? nineLetterBonusPoints
+          : normWord.length * pointsPerLetter;
+      candidates.add(BestWord(
+        normalizedWord: normWord,
+        displayWord: entry.value,
+        points: points,
+      ));
+    }
+
+    candidates.sort((a, b) {
+      final ptsDiff = b.points.compareTo(a.points);
+      if (ptsDiff != 0) return ptsDiff;
+      return a.normalizedWord.compareTo(b.normalizedWord);
+    });
+
+    if (candidates.length > maxResults) {
+      return candidates.sublist(0, maxResults);
+    }
+    return candidates;
   }
 }

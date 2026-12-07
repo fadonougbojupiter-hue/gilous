@@ -10,5 +10,7 @@ dependencies:
   archive: ^4.0.0
 
 dev_dependencies:
+  gilous_engine:
+    path: ../gilous_engine
   lints: ^5.0.0
   test: ^1.25.0

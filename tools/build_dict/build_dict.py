@@ -145,10 +145,12 @@ def build_dictionary(
     input_path: Path,
     output_dict: Path,
     output_tiebreak: Path,
+    output_display_words: Path,
     inclusions_path: Path,
     exclusions_path: Path,
 ) -> None:
-    words: set[str] = set()
+    # normalized -> (score, display_word) : garde la forme d'affichage la plus "propre" (premiere en ordre alpha)
+    words: dict[str, tuple[int, str]] = {}
     tiebreak_scores: dict[str, int] = {}
 
     opener = gzip.open if input_path.suffix == ".gz" else open
@@ -174,7 +176,10 @@ def build_dictionary(
                 continue
             norm = normalize_word(raw_word)
             if norm and 2 <= len(norm) <= 9:
-                words.add(norm)
+                # Garde la forme d'affichage la plus courte / premiere en ordre alpha
+                current = words.get(norm)
+                if current is None or raw_word < current[1]:
+                    words[norm] = (0, raw_word)
                 tb_score = tiebreak_commonness_score(entry, norm)
                 if tb_score > tiebreak_scores.get(norm, 0):
                     tiebreak_scores[norm] = tb_score
@@ -187,17 +192,25 @@ def build_dictionary(
                 form_raw = form_obj.get("form", "")
                 fnorm = normalize_word(form_raw)
                 if fnorm and 2 <= len(fnorm) <= 9:
-                    words.add(fnorm)
+                    current = words.get(fnorm)
+                    if current is None or form_raw < current[1]:
+                        words[fnorm] = (0, form_raw)
 
     inclusions = load_word_list(inclusions_path)
     exclusions = load_word_list(exclusions_path)
-    words.update(inclusions)
-    words.difference_update(exclusions)
+    for w in inclusions:
+        norm = normalize_word(w)
+        if norm and 1 <= len(norm) <= 9:
+            words[norm] = (0, w)
+    for w in exclusions:
+        norm = normalize_word(w)
+        if norm:
+            words.pop(norm, None)
 
-    sorted_words = sorted(words)
+    sorted_norm_words = sorted(words.keys())
 
     # Signature anagramme sur tout le dictionnaire pour garantir zero ambiguite en departage.
-    sig_counts = Counter("".join(sorted(w)) for w in sorted_words if 6 <= len(w) <= 9)
+    sig_counts = Counter("".join(sorted(w)) for w in sorted_norm_words if 6 <= len(w) <= 9)
     unambiguous_common = [
         w
         for w, score in sorted(
@@ -210,7 +223,7 @@ def build_dictionary(
 
     output_dict.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(output_dict, "wt", encoding="utf-8", compresslevel=9) as out:
-        out.write("\n".join(sorted_words))
+        out.write("\n".join(sorted_norm_words))
         out.write("\n")
 
     output_tiebreak.parent.mkdir(parents=True, exist_ok=True)
@@ -218,10 +231,19 @@ def build_dictionary(
         out.write("\n".join(tiebreak_words))
         out.write("\n")
 
+    # Fichier display words : normalized \t display (forme accentuee)
+    output_display_words.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(output_display_words, "wt", encoding="utf-8", compresslevel=9) as out:
+        for norm in sorted_norm_words:
+            display = words[norm][1]
+            out.write(f"{norm}\t{display}\n")
+
     size_kb = output_dict.stat().st_size / 1024
     tb_kb = output_tiebreak.stat().st_size / 1024
-    print(f"Termine : {len(sorted_words)} mots -> {output_dict} ({size_kb:.1f} Ko)")
+    dw_kb = output_display_words.stat().st_size / 1024
+    print(f"Termine : {len(sorted_norm_words)} mots -> {output_dict} ({size_kb:.1f} Ko)")
     print(f"Departage : {len(tiebreak_words)} mots -> {output_tiebreak} ({tb_kb:.1f} Ko)")
+    print(f"Formes affichees : {len(sorted_norm_words)} mots -> {output_display_words} ({dw_kb:.1f} Ko)")
 
 
 def main() -> int:
@@ -242,6 +264,11 @@ def main() -> int:
         type=Path,
         default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_tiebreak.txt.gz",
     )
+    parser.add_argument(
+        "--out-display-words",
+        type=Path,
+        default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_display_words.txt.gz",
+    )
     args = parser.parse_args()
     if not args.input.exists():
         print(f"Fichier source introuvable : {args.input}", file=sys.stderr)
@@ -251,6 +278,7 @@ def main() -> int:
         input_path=args.input,
         output_dict=args.out_dict,
         output_tiebreak=args.out_tiebreak,
+        output_display_words=args.out_display_words,
         inclusions_path=Path(__file__).resolve().parent / "inclusions.txt",
         exclusions_path=Path(__file__).resolve().parent / "exclusions.txt",
     )
