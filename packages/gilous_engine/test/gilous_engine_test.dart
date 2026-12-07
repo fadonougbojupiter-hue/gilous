@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:test/test.dart';
 
@@ -47,6 +48,17 @@ String? _pickTiebreak(
       .toList();
   if (candidates.isEmpty) return null;
   return candidates[rng.nextInt(candidates.length)];
+}
+
+/// Dictionnaire mock pour les tests unitaires.
+class _MockDictionary extends FrenchDictionary {
+  _MockDictionary()
+      : super.fromData(
+          wordsWithDisplay: {
+            for (final w in _sampleDict) w: w.toLowerCase(),
+          },
+          tiebreakWords: _tiebreakPool,
+        );
 }
 
 void _completeNineLetters(
@@ -110,6 +122,7 @@ void main() {
             totalRounds: n,
             wordExists: _lookup,
             pickTiebreakWord: _pickTiebreak,
+            dictionary: _MockDictionary(),
           ),
           returnsNormally,
         );
@@ -121,6 +134,7 @@ void main() {
           totalRounds: 2,
           wordExists: _lookup,
           pickTiebreakWord: _pickTiebreak,
+          dictionary: _MockDictionary(),
         ),
         throwsArgumentError,
       );
@@ -133,6 +147,7 @@ void main() {
         totalRounds: 1,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 7,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -180,6 +195,7 @@ void main() {
         totalRounds: 1,
         wordExists: (w) => w == dynamicNineLetterWord || _lookup(w),
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 12,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -250,6 +266,7 @@ void main() {
         totalRounds: 1,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 5,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -306,6 +323,7 @@ void main() {
         totalRounds: 1,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 9,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -335,6 +353,7 @@ void main() {
         totalRounds: 3,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 3,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -363,6 +382,7 @@ void main() {
         totalRounds: 3,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
         seed: 21,
       );
       engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice', avatarId: 3));
@@ -380,6 +400,7 @@ void main() {
         snapshot: decoded,
         wordExists: _lookup,
         pickTiebreakWord: _pickTiebreak,
+        dictionary: _MockDictionary(),
       );
 
       expect(restored.status, MatchStatus.playing);
@@ -406,6 +427,7 @@ void main() {
           totalRounds: totalRounds,
           wordExists: _lookup,
           pickTiebreakWord: _pickTiebreak,
+          dictionary: _MockDictionary(),
           seed: rng.nextInt(1 << 20),
           createdAt: now,
         );

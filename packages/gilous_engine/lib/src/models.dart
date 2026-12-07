@@ -1,3 +1,5 @@
+import 'package:gilous_dict/gilous_dict.dart';
+
 enum MatchMode {
   localPassAndPlay,
   internet,
@@ -156,6 +158,7 @@ class RoundState {
     this.currentAnnouncerId,
     this.currentChooserId,
     this.currentCategory,
+    this.bestWords = const <BestWord>[],
   });
 
   final int roundNumber;
@@ -168,6 +171,7 @@ class RoundState {
   final String? currentAnnouncerId;
   final String? currentChooserId;
   final LetterCategory? currentCategory;
+  final List<BestWord> bestWords;
 
   List<String> get letters =>
       picks.map((p) => p.letter).toList(growable: false);
@@ -197,6 +201,7 @@ class RoundState {
       'currentAnnouncerId': currentAnnouncerId,
       'currentChooserId': currentChooserId,
       'currentCategory': currentCategory?.name,
+      'bestWords': bestWords.map((w) => w.toJson()).toList(),
     };
   }
 
@@ -227,6 +232,10 @@ class RoundState {
         currentCategory: json['currentCategory'] == null
             ? null
             : LetterCategory.values.byName(json['currentCategory'] as String),
+        bestWords: (json['bestWords'] as List<dynamic>?)
+                ?.map((e) => BestWord.fromJson(Map<String, dynamic>.from(e as Map)))
+                .toList() ??
+            const <BestWord>[],
       );
 }
 

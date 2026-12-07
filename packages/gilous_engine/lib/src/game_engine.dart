@@ -3,6 +3,7 @@ import 'dart:math';
 import 'models.dart';
 import 'rules_config.dart';
 import 'word_normalizer.dart';
+import 'package:gilous_dict/gilous_dict.dart';
 
 typedef WordLookup = bool Function(String normalizedWord);
 typedef TiebreakWordPicker = String? Function(
@@ -38,6 +39,7 @@ class GameEngine {
     required int totalRounds,
     required this.wordExists,
     required this.pickTiebreakWord,
+    required this.dictionary,
     this.rules = const RulesConfig.provisional(),
     int? seed,
     DateTime? createdAt,
@@ -54,6 +56,7 @@ class GameEngine {
     required MatchSnapshot snapshot,
     required this.wordExists,
     required this.pickTiebreakWord,
+    required this.dictionary,
     this.rules = const RulesConfig.provisional(),
   })  : matchId = snapshot.matchId,
         mode = snapshot.mode,
@@ -99,6 +102,7 @@ class GameEngine {
   final RulesConfig rules;
   final WordLookup wordExists;
   final TiebreakWordPicker pickTiebreakWord;
+  final FrenchDictionary dictionary;
 
   late Random _rng;
   final List<Player> _players = <Player>[];
@@ -413,6 +417,16 @@ class GameEngine {
       _totalScores[p.id] = (_totalScores[p.id] ?? 0) + subs[p.id]!.points;
     }
 
+    // Calculer les 5 meilleurs mots possibles (Section 9, A10).
+    // Le resultat n'est jamais envoye avant la fin de la manche.
+    final letters = round.letters;
+    final bestWords = dictionary.findBestWords(
+      letters,
+      nineLetterBonusPoints: rules.nineLetterWordPoints,
+      pointsPerLetter: rules.pointsPerLetter,
+      maxResults: 5,
+    );
+
     _currentRound = RoundState(
       roundNumber: round.roundNumber,
       starterPlayerId: round.starterPlayerId,
@@ -421,6 +435,7 @@ class GameEngine {
       picks: round.picks,
       penaltiesByPlayer: round.penaltiesByPlayer,
       submissionsByPlayer: subs,
+      bestWords: bestWords,
     );
   }
 

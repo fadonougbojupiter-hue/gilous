@@ -58,6 +58,12 @@ class BestWord {
         'displayWord': displayWord,
         'points': points,
       };
+
+  factory BestWord.fromJson(Map<String, dynamic> json) => BestWord(
+        normalizedWord: json['normalizedWord'] as String,
+        displayWord: json['displayWord'] as String,
+        points: (json['points'] as num).toInt(),
+      );
 }
 
 /// Dictionnaire francais hors ligne (mots normalises de 1 a 9 lettres + departage).
