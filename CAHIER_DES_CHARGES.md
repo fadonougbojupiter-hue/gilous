@@ -1,4 +1,4 @@
-# A À Z GILOUS — Cahier des charges (v1.2)
+# A À Z GILOUS — Cahier des charges (v1.4)
 
 Document destiné à Google Antigravity. **Les règles de jeu de la section 2 sont figées** : aucune modification sans autorisation écrite du propriétaire. Les points marqués ⚠ sont listés en Annexe A et attendent son arbitrage ; en attendant, Antigravity applique les valeurs provisoires de l'Annexe A sans bloquer le développement.
 
@@ -23,6 +23,7 @@ Le propriétaire dispose de peu de temps. Antigravity doit donc réaliser le max
 | Produit | Jeu de lettres compétitif à 2 joueurs, en manches |
 | Plateformes | Android, iOS, Windows, macOS, Web |
 | Modes de connexion | Internet, Wi-Fi local (sans Internet), Bluetooth (sans Internet) |
+| Modes sur un seul appareil | 2 joueurs sur le même appareil ; **contre le bot** (5 niveaux, sans Internet, voir section 8 bis) |
 | Principe technique | Un moteur de jeu unique, indépendant de l'interface et du réseau, partagé par les 5 plateformes |
 | Comptes | Aucun au MVP : pseudonyme seulement |
 | Langue | Français uniquement (interface et dictionnaire) |
@@ -67,6 +68,8 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 - Mode Bluetooth LE selon la matrice de compatibilité (section 8).
 - Historique local des parties, export et import JSON.
 - **Meilleurs mots de fin de manche** : à la fin de chaque manche, l'application affiche les 5 meilleurs mots qu'on pouvait former avec les 9 lettres (voir sections 4, 5, 9 et A10).
+- **Déplacement libre des lettres** : pendant la recherche du mot, les tuiles se déplacent par glisser-déposer (souris et écran tactile), sans toucher aux règles ni au chronomètre. Ce qui est envoyé à l'arbitre reste uniquement le mot soumis ; l'ordre des tuiles est un simple confort d'affichage, local à chaque joueur.
+- **Mode contre le bot** : le joueur affronte un adversaire géré par l'application, sans Internet ni second appareil. Il choisit le niveau du bot parmi 5 (de débutant à expert). Mêmes règles, même moteur, même dictionnaire que les autres modes (voir section 8 bis et A11).
 - Animations, sons, identité visuelle complète, interface responsive.
 - Exécutables et versions déployables, README, documentation d'installation.
 
@@ -77,12 +80,12 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 
 ## 4. Parcours utilisateur
 
-1. Accueil : Créer une partie, Rejoindre, Historique, Paramètres.
-2. Création : pseudo, nombre de manches, mode (Internet, Wi-Fi, Bluetooth). Un code, un lien ou un QR code est affiché.
+1. Accueil : Créer une partie, Rejoindre, Contre le bot, Historique, Paramètres.
+2. Création : pseudo, nombre de manches, mode (Internet, Wi-Fi, Bluetooth). Un code, un lien ou un QR code est affiché. Pour jouer contre le bot : pseudo, nombre de manches, niveau du bot (1 à 5), puis la partie démarre directement, sans salle d'attente.
 3. Rejoindre : saisie du code, scan du QR code, ou choix dans la liste des appareils proches.
 4. Salle d'attente : les deux pseudos sont visibles, puis le tirage au sort désigne le premier joueur.
 5. Constitution : 9 étapes d'annonce puis de choix de lettre, avec chronomètre de 20 s.
-6. Recherche : 3 minutes, saisie du mot avec les lettres tactiles, validation.
+6. Recherche : 3 minutes, saisie du mot avec les lettres tactiles, que le joueur peut aussi déplacer librement par glisser-déposer (voir section 5), validation.
 7. Résultat de manche : mots, points, pénalités, score cumulé, puis les 5 meilleurs mots possibles avec leurs points. Puis manche suivante.
 8. Départage si égalité, puis résultat final et retour à l'accueil (la revanche est une évolution future).
 
@@ -90,13 +93,13 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 
 | Écran | Contenu essentiel |
 |---|---|
-| Accueil | Logo, 4 boutons, état de la connexion |
+| Accueil | Logo, 5 boutons (dont « Contre le bot »), état de la connexion |
 | Profil | Pseudo, avatar (choix parmi 12 icônes locales) |
 | Créer / Rejoindre | Mode, code, QR code, liste d'appareils proches |
-| Configuration | Nombre de manches |
+| Configuration | Nombre de manches ; contre le bot : niveau du bot de 1 à 5, chaque niveau avec une courte description (par exemple « Débutant » à « Expert ») |
 | Tirage au sort | Animation, annonce du premier joueur |
 | Constitution | Grille de 9 cases, boutons Consonne / Voyelle, clavier A–Z, chronomètre 20 s |
-| Recherche | 9 tuiles tactiles, zone du mot, bouton Valider, chronomètre 3:00, mot adverse masqué |
+| Recherche | 9 tuiles, zone du mot, bouton Valider, chronomètre 3:00, mot adverse masqué. **Glisser-déposer** : le joueur déplace les tuiles comme il veut, à la souris ou au doigt, pour réorganiser la rangée de tuiles, les placer dans la zone du mot dans l'ordre voulu, les réordonner dans la zone du mot ou les remettre dans la rangée. Le simple appui sur une tuile continue de l'ajouter au mot |
 | Départage | Mot mélangé, saisie, chronomètre 30 s |
 | Résultat de manche | Mots des joueurs, points, pénalités, score cumulé, **liste des 5 meilleurs mots possibles** (mot avec accents, points), mot de chaque joueur repéré dans la liste s'il en fait partie |
 | Résultats | Détail par manche, vainqueur, retour à l'accueil |
@@ -122,7 +125,7 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 - Les clients envoient des intentions (annoncer, choisir une lettre, soumettre un mot). L'arbitre répond par des événements numérotés. Un client qui se reconnecte reçoit un instantané complet.
 - Le même protocole JSON est utilisé sur les 3 transports. Sur Bluetooth, les messages sont découpés en fragments.
 - Toutes les valeurs de règles (durées, points, pénalités) sont dans un seul fichier `rules_config.dart`, jamais écrites en dur ailleurs.
-- Pas de paquet, couche ou abstraction supplémentaire sans besoin démontré ; toute exception est notée dans `DECISIONS.md`.
+- Pas de paquet, couche ou abstraction supplémentaire sans besoin démontré ; toute exception est notée dans `DECISIONS.md`. Le bot ne demande aucun nouveau paquet : sa logique de choix de mot vit dans `gilous_dict` (elle réutilise la recherche des meilleurs mots) et son pilotage de partie dans `gilous_app`.
 
 ## 7. Technologies retenues
 
@@ -166,6 +169,40 @@ Avant la partie : choix des pseudonymes, du nombre de manches ⚠, du mode de co
 | Web | Oui | Non | Oui (voir B) | Non | Chrome et Edge seulement, pas Safari ni iOS |
 
 Le Bluetooth ne sera pas annoncé comme universel. Une combinaison non prise en charge affiche un message clair et propose le Wi-Fi local ou Internet.
+
+## 8 bis. Mode contre le bot (hors réseau)
+
+**Principe.** La partie se joue sur un seul appareil. L'arbitre est le moteur local (comme pour le mode « 2 joueurs sur le même appareil ») et le bot occupe la place du second joueur. Il n'utilise ni serveur, ni Wi-Fi, ni Bluetooth.
+
+**Équité (aucune triche).**
+- Le bot ne connaît que ce qu'un joueur humain voit : les lettres déjà tirées et les catégories annoncées.
+- Il calcule son mot au début de la recherche, à partir des 9 lettres seulement, et ne lit jamais le mot du joueur. Son mot n'est révélé qu'à la fin de la manche, comme celui d'un humain.
+- Il respecte toutes les règles de la section 2 : mot du dictionnaire, lettres du tirage, une seule soumission définitive (A7).
+
+**Constitution des lettres.**
+- Quand le bot annonce : il choisit « voyelle » ou « consonne » pour viser 3 à 4 voyelles sur les 9 lettres.
+- Quand le bot choisit : il tire une lettre de la catégorie annoncée, pondérée par la fréquence des lettres en français. Il répond après un délai de 1 à 6 secondes, jamais au-delà des 20 secondes.
+- Les niveaux bas peuvent se tromper de catégorie, avec la pénalité habituelle (A2) : voir le tableau.
+
+**Recherche du mot.** À partir de la liste des mots valides pour les 9 lettres (la même que celle des « 5 meilleurs mots »), le bot choisit un mot selon son niveau :
+
+| Niveau | Nom | Longueur du mot visé | Moment de la soumission | Erreur de catégorie |
+|---|---|---|---|---|
+| 1 | Débutant | 3 à 4 lettres | entre 2:00 et 2:45 | 15 % |
+| 2 | Facile | 4 à 5 lettres | entre 1:50 et 2:30 | 8 % |
+| 3 | Moyen | 5 à 6 lettres | entre 1:30 et 2:15 | 3 % |
+| 4 | Fort | 7 à 8 lettres | entre 1:00 et 1:45 | 0 % |
+| 5 | Expert | le meilleur mot possible (longueur maximale) | entre 0:40 et 1:20 | 0 % |
+
+Si aucun mot de la longueur visée n'existe, le bot prend le mot valide le plus proche en dessous. Les valeurs de ce tableau sont provisoires (A11).
+
+**Fin de manche.** Si le joueur valide son mot avant le moment prévu pour le bot, le bot valide aussitôt, avec le mot qu'il avait déjà choisi : le joueur n'attend pas.
+
+**Départage.** Le bot cherche le mot mélangé avec un délai et une probabilité de succès croissants avec le niveau (provisoire, A11).
+
+**Affichage.** Le bot s'appelle « Bot (niveau N) » et a une icône dédiée. L'historique indique « contre le bot, niveau N ».
+
+**Contraintes.** Calcul du mot en moins de 300 ms (hors thread d'interface si nécessaire). Comportement reproductible à partir d'une graine aléatoire, pour les tests.
 
 ## 9. Gestion du dictionnaire
 
@@ -224,6 +261,8 @@ Messages du protocole : join, ready, announce, pick, submit, snapshot, event, pi
 | Unitaires | Règles, score (dont mot de 9 lettres), pénalités, multiensemble de lettres, alternance, tirage, départage, fin de partie |
 | Dictionnaire | Listes de référence de mots acceptés et refusés, accents, pluriels, conjugaisons, exclusions |
 | Aléatoires | Générer des milliers de parties simulées sans état incohérent |
+| Glisser-déposer | Tests de widget : déplacer une tuile dans la rangée, de la rangée vers la zone du mot, réordonner dans la zone du mot, remettre une tuile dans la rangée ; chaque tuile n'est utilisée qu'une fois ; l'appui simple fonctionne toujours ; le mot soumis correspond à l'ordre affiché ; aucune tuile perdue ni dupliquée ; fonctionnement à la souris et au toucher |
+| Bot | Pour chaque niveau : le mot choisi est valide et respecte le multiensemble des 9 lettres ; sur des centaines de tirages à graine fixe, le score moyen augmente avec le niveau ; le niveau 5 trouve la longueur maximale ; le bot ne lit jamais le mot du joueur ; il soumet avant 3:00 et valide aussitôt si le joueur valide avant lui ; ses lettres respectent la catégorie, sauf les erreurs prévues au tableau ; des milliers de parties joueur simulé contre bot sans état incohérent ; le mode fonctionne sans réseau |
 | Meilleurs mots | Pour des tirages de référence : les 5 mots renvoyés sont valides, respectent le multiensemble, sont triés par points ; le meilleur mot est au moins égal au mot valide de chaque joueur ; mot de 9 lettres bien détecté ; moins de 5 résultats gérés ; rien envoyé avant la fin de manche |
 | Intégration | Deux clients simulés contre l'arbitre : partie complète, coupure, reconnexion, latence élevée |
 | Plateformes | Chaque combinaison de la matrice du paragraphe 8 testée et notée ; test Bluetooth sur appareils réels |
@@ -302,6 +341,7 @@ Tant que ces points ne sont pas validés, les valeurs sont provisoires et regrou
 | A8 | Accents, tirets, apostrophes, mots d'une lettre | Accents acceptés (comparaison sans accent), tirets et apostrophes exclus, mots d'une lettre acceptés s'ils sont au dictionnaire |
 | A9 | Déconnexion définitive d'un joueur | Après 60 s hors ligne, la manche est perdue pour lui, puis le match est perdu après 2 manches manquées |
 | A10 | Meilleurs mots de fin de manche : critère de tri à égalité de points, et mots rares | Tri par points décroissants, puis ordre alphabétique. Aucune liste de fréquence au départ : des formes rares du Wiktionnaire peuvent apparaître. Si c'est gênant, `exclusions.txt` permet de les retirer. Aucun effet sur le score ni sur la validité des mots des joueurs |
+| A11 | Mode contre le bot : valeurs des 5 niveaux (longueur visée, délai, erreurs de catégorie, départage) | Valeurs du tableau de la section 8 bis, provisoires. Elles ne modifient aucune règle de la section 2 |
 
 ## Annexe B — Instruction de développement autonome (à donner à Antigravity)
 
