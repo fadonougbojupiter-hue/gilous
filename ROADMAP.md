@@ -6,6 +6,11 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
 - **Lot actif** : Lot D (Phases 7, 8) — **Terminé**
 - **Phase en cours** : Phase 8 — Tests multiplateformes, correctifs, exécutables, documentation (**Terminée**)
 - **Dernière phase terminée** : Phase 8 (tag `phase-8`, correctif responsive `home_screen`, tests unitaires et widgets 100% verts, build Web réussi, README et ROADMAP à jour)
+- **Nouvelle fonctionnalité implémentée** : « 5 meilleurs mots de fin de manche » (Section 3.2, 4, 5, 9, 12, A10)
+  - `gilous_dict` : `FrenchDictionary.findBestWords()` avec tri points décroissants puis alphabétique (A10), formes accentuées conservées.
+  - `gilous_engine` : appel automatique en `_finalizeRound`, résultat inclus dans `RoundState.bestWords` et protocole JSON.
+  - `gilous_app` : affichage dans `_RoundSummaryView` avec points, surbrillance si mot du joueur dans la liste.
+  - Tests unitaires (`gilous_dict`), d'intégration (`gilous_engine`), widget (`gilous_app`) tous verts.
 - **Environnement vérifié (`flutter doctor`)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
@@ -40,19 +45,22 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - [x] **Phase 1 : `gilous_engine`, `rules_config.dart` et tests unitaires**
   - `RulesConfig` complet (valeurs provisoires Annexe A centralisées).
   - Modèles et moteur complet (`GameEngine`, `WordNormalizer`, tirage au sort, alternance annonceur/choisisseur, multiensemble 9 lettres, score +18 pts pour 9 lettres, pénalité -3 pts, délais 20s/3min/60s, départage 3 mots + mort subite, sauvegarde/restauration par instantané JSON).
+  - **Nouveau** : `RoundState.bestWords` (liste des 5 meilleurs mots), `_finalizeRound` appelle `dictionary.findBestWords()` en fin de manche.
   - 10/10 tests verts, incluant simulation aléatoire de 2 000 parties sans état incohérent.
   - Tag Git : `phase-1`.
 - [x] **Phase 2 : `gilous_dict` et script de génération**
   - Script reproductible `tools/build_dict/build_dict.py` (source Wiktionnaire français `wiktextract` / `kaikki.org`, licence CC BY-SA, `inclusions.txt`, `exclusions.txt`).
   - Dictionnaire produit : 153 575 mots normalisés (1 à 9 lettres), `347.8 Ko` gzippé (< 3 Mo), chargement < 2 s et validation < 50 ms.
   - Départage produit : 2 000 mots courants (6 à 9 lettres, `7.0 Ko` gzippé) sans ambiguïté d'anagramme.
-  - 4/4 tests verts dans `gilous_dict`.
+  - **Nouveau** : formes accentuées conservées pour affichage (`fr_display_words.txt.gz`), fonction `findBestWords()` pour les 5 meilleurs mots de fin de manche.
+  - 10/10 tests verts dans `gilous_dict` (dont 6 nouveaux pour `findBestWords`).
   - Tag Git : `phase-2`.
 
 ### Lot B — Jeu jouable localement et en ligne (Phases 3, 4)
 - [x] **Phase 3 : Interface Flutter, mode « 2 joueurs sur un appareil »**
   - `gilous_app` avec Riverpod, identité visuelle indigo/crème/citron/rouge, polices `Poppins` et `Nunito` embarquées hors ligne, mise en page responsive.
   - Écrans reliés à `GameEngine` et `FrenchDictionary` : Accueil, Profil (pseudo + 12 avatars locaux), Configuration (1/3/5/7 manches), Tirage au sort, Constitution (9 cases, Consonne/Voyelle, clavier A–Z, pénalité -3 pts), Passation d'appareil (masquage mot adverse), Recherche (9 tuiles tactiles, chrono 3:00), Départage, Résultats (sans revanche), Historique de session, Paramètres (sons, vibrations, thème, licences Wiktionnaire CC BY-SA).
+  - **Nouveau** : écran de résultat de manche (`_RoundSummaryView`) affiche les 5 meilleurs mots possibles avec points et forme accentuée, mot du joueur repéré dans la liste.
   - Test widget bout en bout vert (`widget_test.dart`) + validation manuelle dans Chrome OK.
   - Tag Git : `phase-3`.
 - [x] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
