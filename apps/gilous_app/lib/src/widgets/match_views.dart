@@ -106,6 +106,7 @@ class TactileWordSearchView extends StatefulWidget {
     required this.vibrationsEnabled,
     required this.onSubmit,
     this.onTileTap,
+    this.isBot = false,
     this.subtitle = 'Mot adverse masqué jusqu\'à la fin de la manche',
   });
 
@@ -116,6 +117,7 @@ class TactileWordSearchView extends StatefulWidget {
   final ValueChanged<String> onSubmit;
   final VoidCallback? onTileTap;
   final String subtitle;
+  final bool isBot;
 
   @override
   State<TactileWordSearchView> createState() => _TactileWordSearchViewState();
@@ -177,7 +179,9 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        widget.subtitle,
+                        widget.isBot
+                            ? 'Le bot reflechit a son mot...'
+                            : widget.subtitle,
                         style: const TextStyle(
                           color: GilousColors.textMuted,
                           fontSize: 12,
@@ -201,15 +205,17 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: GilousColors.lemonAccent.withValues(alpha: 0.45)),
           ),
-          child: _selectedSourceIndices.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Touchez les tuiles ci-dessous pour composer votre mot',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: GilousColors.textMuted),
-                  ),
-                )
-              : Wrap(
+          child: IgnorePointer(
+            ignoring: widget.isBot,
+            child: _selectedSourceIndices.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Touchez les tuiles ci-dessous pour composer votre mot',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: GilousColors.textMuted),
+                    ),
+                  )
+                : Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 6,
                   runSpacing: 6,
@@ -227,13 +233,16 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
                   ),
                 ),
         ),
+        ),
         const SizedBox(height: 18),
         // 9 tuiles tactiles disponibles
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: _displayOrder.map((srcIdx) {
+        IgnorePointer(
+          ignoring: widget.isBot,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: _displayOrder.map((srcIdx) {
             final used = _selectedSourceIndices.contains(srcIdx);
             return LetterTile(
               letter: widget.letters[srcIdx],
@@ -242,6 +251,7 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
               onTap: () => _tapPoolTile(srcIdx),
             );
           }).toList(),
+        ),
         ),
         const SizedBox(height: 18),
         Row(
@@ -268,7 +278,9 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
         const Spacer(),
         ElevatedButton.icon(
           key: const Key('btn_submit_word'),
-          onPressed: () => widget.onSubmit(_currentWord),
+          onPressed: widget.isBot || _selectedSourceIndices.isEmpty
+              ? null
+              : () => widget.onSubmit(_currentWord),
           icon: const Icon(Icons.check_rounded),
           label: Text(
             _currentWord.isEmpty

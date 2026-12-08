@@ -177,6 +177,19 @@ class HomeScreen extends ConsumerWidget {
               label: const Text('Rejoindre'),
             ),
             const SizedBox(height: 12),
+            ElevatedButton.icon(
+              key: const Key('btn_vs_bot'),
+              onPressed: dictAsync.hasValue
+                  ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SetupMatchScreen(vsBot: true),
+                        ),
+                      )
+                  : null,
+              icon: const Icon(Icons.extension_rounded),
+              label: const Text('Contre le bot'),
+            ),
+            const SizedBox(height: 12),
             Row(
               children: <Widget>[
                 Expanded(

@@ -190,6 +190,7 @@ class GameFlowScreen extends ConsumerWidget {
           activePlayer: active,
           remaining: rem,
           vibrationsEnabled: settings.vibrationsEnabled,
+          isBot: active.pseudo.startsWith('Bot ('),
           subtitle: 'Mort subite : trouvez le mot le plus long en 60 s !',
           onTileTap: () => ref
               .read(soundServiceProvider)
@@ -223,6 +224,7 @@ class GameFlowScreen extends ConsumerWidget {
         activePlayer: active,
         remaining: rem,
         vibrationsEnabled: settings.vibrationsEnabled,
+        isBot: active.pseudo.startsWith('Bot ('),
         onTileTap: () => ref
             .read(soundServiceProvider)
             .play(GilousSound.tile, enabled: settings.soundsEnabled),
@@ -246,6 +248,16 @@ class GameFlowScreen extends ConsumerWidget {
         snap.players.firstWhere((p) => p.id == round.currentAnnouncerId);
     final chooser =
         snap.players.firstWhere((p) => p.id == round.currentChooserId);
+    Player? bot;
+    for (final p in snap.players) {
+      if (p.pseudo.startsWith('Bot (')) {
+        bot = p;
+        break;
+      }
+    }
+    final isBotAnnouncing =
+        bot != null && round.currentAnnouncerId == bot.id;
+    final isBotChoosing = bot != null && round.currentChooserId == bot.id;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -305,40 +317,47 @@ class GameFlowScreen extends ConsumerWidget {
                     style: const TextStyle(color: GilousColors.textMuted),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '${announcer.pseudo} annonce :',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  if (isBotAnnouncing)
+                    Text(
+                      '${bot!.pseudo} reflechit...',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    )
+                  else
+                    Text(
+                      '${announcer.pseudo} annonce :',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: ElevatedButton(
-                  key: const Key('btn_announce_consonant'),
-                  onPressed: () => controller.announce(LetterCategory.consonant),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Consonne'),
+          if (!isBotAnnouncing)
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('btn_announce_consonant'),
+                    onPressed: () => controller.announce(LetterCategory.consonant),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Consonne'),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  key: const Key('btn_announce_vowel'),
-                  onPressed: () => controller.announce(LetterCategory.vowel),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Voyelle'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('btn_announce_vowel'),
+                    onPressed: () => controller.announce(LetterCategory.vowel),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Voyelle'),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ] else ...<Widget>[
           Card(
             child: Padding(
@@ -354,40 +373,45 @@ class GameFlowScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: SingleChildScrollView(
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: List<Widget>.generate(26, (i) {
-                  final letter = String.fromCharCode(65 + i);
-                  return SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: ElevatedButton(
-                      key: Key('key_$letter'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: GilousColors.creamTile,
-                        foregroundColor: GilousColors.indigoDeep,
-                        padding: EdgeInsets.zero,
-                      ),
-                      onPressed: () {
-                        if (settings.vibrationsEnabled) {
-                          HapticFeedback.lightImpact();
-                        }
-                        controller.pickLetter(letter);
-                      },
-                      child: Text(
-                        letter,
-                        style: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
+            child: IgnorePointer(
+              ignoring: isBotChoosing,
+              child: SingleChildScrollView(
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: List<Widget>.generate(26, (i) {
+                    final letter = String.fromCharCode(65 + i);
+                    return SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: ElevatedButton(
+                        key: Key('key_$letter'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: GilousColors.creamTile,
+                          foregroundColor: GilousColors.indigoDeep,
+                          padding: EdgeInsets.zero,
+                        ),
+                        onPressed: isBotChoosing
+                            ? null
+                            : () {
+                                if (settings.vibrationsEnabled) {
+                                  HapticFeedback.lightImpact();
+                                }
+                                controller.pickLetter(letter);
+                              },
+                        child: Text(
+                          letter,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
               ),
             ),
           ),

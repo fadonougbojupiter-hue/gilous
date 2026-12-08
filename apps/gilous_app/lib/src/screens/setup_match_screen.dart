@@ -15,9 +15,11 @@ import 'qr_scan_screen.dart';
 enum _SetupTransportMode { localOneDevice, wifiLocal, bluetooth, internet }
 
 class SetupMatchScreen extends ConsumerStatefulWidget {
-  const SetupMatchScreen({super.key, this.initialJoinTab = false});
+  const SetupMatchScreen(
+      {super.key, this.initialJoinTab = false, this.vsBot = false});
 
   final bool initialJoinTab;
+  final bool vsBot;
 
   @override
   ConsumerState<SetupMatchScreen> createState() => _SetupMatchScreenState();
@@ -29,9 +31,18 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
   late TextEditingController _codeController;
   late TextEditingController _serverUrlController;
   int _selectedRounds = 3;
+  int _botLevel = 3;
   _SetupTransportMode _mode = _SetupTransportMode.localOneDevice;
   Stream<List<DiscoveredWifiHost>>? _mdnsStream;
   Stream<List<DiscoveredBleHost>>? _bleScanStream;
+
+  static const Map<int, String> _botLevels = <int, String>{
+    1: 'Débutant',
+    2: 'Facile',
+    3: 'Moyen',
+    4: 'Fort',
+    5: 'Expert',
+  };
 
   @override
   void initState() {
@@ -92,64 +103,68 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: SegmentedButton<_SetupTransportMode>(
-                  segments: widget.initialJoinTab
-                      ? const <ButtonSegment<_SetupTransportMode>>[
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.internet,
-                            icon: Icon(Icons.public_rounded),
-                            label: Text('Internet'),
-                          ),
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.wifiLocal,
-                            icon: Icon(Icons.wifi_rounded),
-                            label: Text('Wi-Fi'),
-                          ),
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.bluetooth,
-                            icon: Icon(Icons.bluetooth_rounded),
-                            label: Text('Bluetooth'),
-                          ),
-                        ]
-                      : const <ButtonSegment<_SetupTransportMode>>[
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.localOneDevice,
-                            icon: Icon(Icons.phonelink_ring_rounded),
-                            label: Text('1 app.'),
-                          ),
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.wifiLocal,
-                            icon: Icon(Icons.wifi_rounded),
-                            label: Text('Wi-Fi'),
-                          ),
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.bluetooth,
-                            icon: Icon(Icons.bluetooth_rounded),
-                            label: Text('BLE'),
-                          ),
-                          ButtonSegment<_SetupTransportMode>(
-                            value: _SetupTransportMode.internet,
-                            icon: Icon(Icons.public_rounded),
-                            label: Text('Web'),
-                          ),
-                        ],
-                  selected: <_SetupTransportMode>{_mode},
-                  onSelectionChanged: (s) {
-                    setState(() {
-                      _mode = s.first;
-                      if (widget.initialJoinTab &&
-                          _mode == _SetupTransportMode.wifiLocal) {
-                        _serverUrlController.text = 'ws://192.168.1.10:8080/ws';
-                      } else if (_mode == _SetupTransportMode.internet) {
-                        _serverUrlController.text = 'ws://localhost:8080/ws';
-                      }
-                    });
-                  },
+              if (!widget.vsBot)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: SegmentedButton<_SetupTransportMode>(
+                    segments: widget.initialJoinTab
+                        ? const <ButtonSegment<_SetupTransportMode>>[
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.internet,
+                              icon: Icon(Icons.public_rounded),
+                              label: Text('Internet'),
+                            ),
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.wifiLocal,
+                              icon: Icon(Icons.wifi_rounded),
+                              label: Text('Wi-Fi'),
+                            ),
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.bluetooth,
+                              icon: Icon(Icons.bluetooth_rounded),
+                              label: Text('Bluetooth'),
+                            ),
+                          ]
+                        : const <ButtonSegment<_SetupTransportMode>>[
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.localOneDevice,
+                              icon: Icon(Icons.phonelink_ring_rounded),
+                              label: Text('1 app.'),
+                            ),
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.wifiLocal,
+                              icon: Icon(Icons.wifi_rounded),
+                              label: Text('Wi-Fi'),
+                            ),
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.bluetooth,
+                              icon: Icon(Icons.bluetooth_rounded),
+                              label: Text('BLE'),
+                            ),
+                            ButtonSegment<_SetupTransportMode>(
+                              value: _SetupTransportMode.internet,
+                              icon: Icon(Icons.public_rounded),
+                              label: Text('Web'),
+                            ),
+                          ],
+                    selected: <_SetupTransportMode>{_mode},
+                    onSelectionChanged: (s) {
+                      setState(() {
+                        _mode = s.first;
+                        if (widget.initialJoinTab &&
+                            _mode == _SetupTransportMode.wifiLocal) {
+                          _serverUrlController.text =
+                              'ws://192.168.1.10:8080/ws';
+                        } else if (_mode == _SetupTransportMode.internet) {
+                          _serverUrlController.text = 'ws://localhost:8080/ws';
+                        }
+                      });
+                    },
+                  ),
                 ),
-              ),
-              if (_mode == _SetupTransportMode.localOneDevice &&
+              if (widget.vsBot && !widget.initialJoinTab)
+                _buildBotCard(context, dict, rules)
+              else if (_mode == _SetupTransportMode.localOneDevice &&
                   !widget.initialJoinTab)
                 _buildOneDeviceCard(context, dict, rules)
               else if (!widget.initialJoinTab &&
@@ -714,6 +729,120 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     },
               icon: const Icon(Icons.casino_rounded),
               label: const Text('Lancer le tirage au sort'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBotCard(BuildContext context, dynamic dict, RulesConfig rules) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.extension_rounded,
+                  color: GilousColors.lemonAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Contre le bot',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              "Le joueur 2 est un bot integre a l'application (pas de second appareil, pas d'Internet).",
+              style: TextStyle(color: GilousColors.textMuted, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('input_p1'),
+              controller: _p1Controller,
+              maxLength: 20,
+              decoration: InputDecoration(
+                labelText: 'Joueur 1',
+                filled: true,
+                fillColor: GilousColors.indigoSurface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Nombre de manches',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            _roundSelector(rules),
+            const SizedBox(height: 18),
+            Text(
+              'Niveau du bot',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _botLevels.entries.map((entry) {
+                final selected = _botLevel == entry.key;
+                return ChoiceChip(
+                  label: Text('${entry.key} — ${entry.value}'),
+                  selected: selected,
+                  selectedColor: GilousColors.lemonAccent,
+                  labelStyle: TextStyle(
+                    color: selected
+                        ? GilousColors.indigoDeep
+                        : GilousColors.textLight,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onSelected: (_) => setState(() => _botLevel = entry.key),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              key: const Key('btn_start_local_match'),
+              onPressed: dict == null
+                  ? null
+                  : () {
+                      final p1Name = _p1Controller.text.trim().isEmpty
+                          ? 'Joueur 1'
+                          : _p1Controller.text.trim();
+                      final av1 = ref.read(profileProvider).avatarId;
+                      ref.read(localMatchProvider.notifier).startLocalMatch(
+                            dict: dict,
+                            player1: Player(
+                              id: 'p1',
+                              pseudo: p1Name,
+                              avatarId: av1,
+                            ),
+                            player2: Player(
+                              id: 'bot',
+                              pseudo: 'Joueur 2',
+                              avatarId: 0,
+                            ),
+                            totalRounds: _selectedRounds,
+                            vsBot: true,
+                            botLevel: _botLevel,
+                          );
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const GameFlowScreen(),
+                        ),
+                      );
+                    },
+              icon: const Icon(Icons.extension_rounded),
+              label: const Text('Lancer contre le bot'),
             ),
           ],
         ),

@@ -8,6 +8,7 @@ import 'package:gilous_engine/gilous_engine.dart';
 
 import '../services/local_storage_service.dart';
 import '../services/sound_service.dart';
+import 'bot_controller.dart';
 
 final localStorageProvider = Provider<LocalStorageService>((ref) {
   return LocalStorageService();
@@ -218,6 +219,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   DateTime? _searchPhaseStartOverride;
   bool _recordedInHistory = false;
   String? _lastSavedPhaseKey;
+  BotController? _bot;
 
   void _playSound(GilousSound sound) {
     final enabled = _ref.read(settingsProvider).soundsEnabled;
@@ -230,12 +232,24 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     required Player player2,
     required int totalRounds,
     int? seed,
+    bool vsBot = false,
+    int botLevel = 1,
   }) {
     _timer?.cancel();
+    _bot?.dispose();
+    _bot = null;
     _recordedInHistory = false;
     _lastSavedPhaseKey = null;
     _dict = dict;
     final now = DateTime.now().toUtc();
+    final effectiveBotLevel = botLevel.clamp(1, 5);
+    final p2 = vsBot
+        ? Player(
+            id: player2.id,
+            pseudo: 'Bot (niveau $effectiveBotLevel)',
+            avatarId: 0,
+          )
+        : player2;
     final engine = GameEngine(
       matchId: 'LOCAL-${now.millisecondsSinceEpoch}',
       mode: MatchMode.localPassAndPlay,
@@ -247,10 +261,30 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       createdAt: now,
     );
     engine.addPlayer(player1);
-    engine.addPlayer(player2);
+    engine.addPlayer(p2);
     engine.startMatch(now);
     _engine = engine;
     _searchPhaseStartOverride = null;
+    if (vsBot) {
+      _bot = BotController(
+        dict: dict,
+        level: effectiveBotLevel,
+        rng: Random(engine.seed),
+        rules: engine.rules,
+        botId: p2.id,
+        humanId: player1.id,
+        snapshot: () => _engine!.snapshot(),
+        now: () => DateTime.now().toUtc(),
+        announceCategory: announce,
+        pickLetter: pickLetter,
+        submitWord: submitLocalWord,
+        submitTiebreak: (guess) => submitScrambledTiebreak(p2.id, guess),
+        scheduleLater: (delay, callback) {
+          final t = Timer(delay, callback);
+          return () => t.cancel();
+        },
+      );
+    }
 
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
@@ -259,6 +293,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       showingCoinToss: true,
       now: now,
     );
+    _pumpBot();
   }
 
   void resumeSavedMatch({
@@ -293,9 +328,10 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         now: now,
       );
     } else {
-      state = LocalMatchUiState(snapshot: snap, now: now);
+        state = LocalMatchUiState(snapshot: snap, now: now);
     }
     _startTicker();
+    _pumpBot();
   }
 
   void confirmCoinToss() {
@@ -314,6 +350,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       now: now,
     );
     _startTicker();
+    _pumpBot();
   }
 
   void _resetCurrentPhaseStart(DateTime now) {
@@ -385,6 +422,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         final elapsed = now.difference(_searchPhaseStartOverride!);
         if (elapsed >= limit) {
           submitLocalWord('');
+          _pumpBot();
           return;
         }
         state = LocalMatchUiState(
@@ -394,6 +432,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
           isPenaltyFeedback: cur.isPenaltyFeedback,
           now: now,
         );
+        _pumpBot();
         return;
       }
 
@@ -406,6 +445,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
           afterRound.phase == RoundPhase.searching &&
           prevPicks < 9) {
         _enterSearchHandoff(afterSnap, now);
+        _pumpBot();
         return;
       }
       _checkHistory(afterSnap);
@@ -414,8 +454,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         activeSearchPlayerId: cur.activeSearchPlayerId,
         feedbackMessage: cur.feedbackMessage,
         isPenaltyFeedback: cur.isPenaltyFeedback,
-        now: now,
-      );
+          now: now,
+        );
+      _pumpBot();
     });
   }
 
@@ -447,6 +488,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       feedbackMessage: res.accepted ? null : res.message,
       now: now,
     );
+    _pumpBot();
   }
 
   void pickLetter(String letter) {
@@ -474,6 +516,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       isPenaltyFeedback: res.penaltyApplied,
       now: now,
     );
+    _pumpBot();
   }
 
   void confirmHandoff() {
@@ -490,6 +533,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       activeSearchPlayerId: cur.handoffTargetPlayerId,
       now: now,
     );
+    _pumpBot();
   }
 
   Duration? activeSearchRemaining(DateTime now) {
@@ -527,10 +571,12 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
               'Mot enregistré et masqué. Passez l\'appareil à ${nextPlayer.pseudo}.',
           now: now,
         );
+        _pumpBot();
         return;
       }
       _checkHistory(snap);
       state = LocalMatchUiState(snapshot: snap, now: now);
+      _pumpBot();
       return;
     }
 
@@ -548,10 +594,12 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
             'Mot enregistré et masqué. Passez l\'appareil à ${nextPlayer.pseudo}.',
         now: now,
       );
+      _pumpBot();
       return;
     }
     _searchPhaseStartOverride = null;
     state = LocalMatchUiState(snapshot: snap, now: now);
+    _pumpBot();
   }
 
   void submitScrambledTiebreak(String playerId, String guess) {
@@ -568,6 +616,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       feedbackMessage: snap.status == MatchStatus.finished ? null : res.message,
       now: now,
     );
+    _pumpBot();
   }
 
   void nextRoundOrFinish() {
@@ -589,9 +638,16 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
             'Mort subite : passez l\'appareil à ${first.pseudo} (60 s).',
         now: now,
       );
+      _pumpBot();
       return;
     }
     state = LocalMatchUiState(snapshot: snap, now: now);
+    _pumpBot();
+  }
+
+  void _pumpBot() {
+    if (state == null || _engine == null) return;
+    _bot?.onStateChanged();
   }
 
   void _persistOnPhaseChange(MatchSnapshot snap) {
@@ -624,6 +680,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   void endMatchSession() {
     _timer?.cancel();
     _timer = null;
+    _bot?.dispose();
+    _bot = null;
     _engine = null;
     _searchPhaseStartOverride = null;
     state = null;
@@ -632,6 +690,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   @override
   void dispose() {
     _timer?.cancel();
+    _bot?.dispose();
+    _bot = null;
     super.dispose();
   }
 }

@@ -82,11 +82,17 @@ class HistoryScreen extends ConsumerWidget {
                       : m.players
                           .firstWhere((p) => p.id == m.winnerId)
                           .pseudo;
+                  final bot = m.players.firstWhere(
+                      (p) => p.pseudo.startsWith('Bot ('),
+                      orElse: () => m.players.first);
+                  final botLevel = bot.pseudo.startsWith('Bot (')
+                      ? RegExp(r'niveau (\d+)').firstMatch(bot.pseudo)?.group(1)
+                      : null;
                   return Card(
                     child: ListTile(
                       title: Text('${p1.pseudo} ($s1) vs ${p2.pseudo} ($s2)'),
                       subtitle: Text(
-                        '${m.totalRounds} manche(s) · Vainqueur : $winnerName',
+                        '${m.totalRounds} manche(s)${botLevel != null ? ' · contre le bot, niveau $botLevel' : ''} · Vainqueur : $winnerName',
                       ),
                       trailing: const Icon(
                         Icons.emoji_events_rounded,
