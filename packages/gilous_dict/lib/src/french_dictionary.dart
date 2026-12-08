@@ -200,4 +200,56 @@ class FrenchDictionary {
     }
     return candidates;
   }
+
+  /// Choisit le mot du bot pour un niveau 1..5 (Section 8 bis, A11).
+  /// Reutilise findBestWords; le tirage est reproductible a partir de [rng].
+  BestWord? pickBotWord({
+    required List<String> letters,
+    required int level,
+    required Random rng,
+    required int nineLetterBonusPoints,
+    required int pointsPerLetter,
+  }) {
+    if (level < 1 || level > 5) return null;
+    final all = findBestWords(
+      letters,
+      nineLetterBonusPoints: nineLetterBonusPoints,
+      pointsPerLetter: pointsPerLetter,
+      maxResults: 1 << 20,
+    );
+    if (all.isEmpty) return null;
+    final targets = <int>{};
+    switch (level) {
+      case 1:
+        targets.addAll(<int>[3, 4]);
+        break;
+      case 2:
+        targets.addAll(<int>[4, 5]);
+        break;
+      case 3:
+        targets.addAll(<int>[5, 6]);
+        break;
+      case 4:
+        targets.addAll(<int>[7, 8]);
+        break;
+      default:
+        targets.add(9);
+        break;
+    }
+    final inRange =
+        all.where((w) => targets.contains(w.normalizedWord.length)).toList();
+    if (inRange.isNotEmpty) {
+      return inRange[rng.nextInt(inRange.length)];
+    }
+    final minLen = targets.reduce((a, b) => a < b ? a : b);
+    final below =
+        all.where((w) => w.normalizedWord.length < minLen).toList();
+    if (below.isEmpty) return null;
+    below.sort((a, b) {
+      final d = b.normalizedWord.length.compareTo(a.normalizedWord.length);
+      if (d != 0) return d;
+      return a.normalizedWord.compareTo(b.normalizedWord);
+    });
+    return below.first;
+  }
 }
