@@ -1,4 +1,4 @@
-# ROADMAP — A À Z GILOUS
+﻿# ROADMAP — A À Z GILOUS
 
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
@@ -91,9 +91,15 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Export/Import JSON de l'historique dans `HistoryScreen` (`exportHistoryJson` / `parseHistoryJson`, déduplication par `matchId`).
   - Tests `persistence_test.dart` (2/2) et suite `gilous_app` (8/8) verts.
   - Tag Git : `phase-7`.
-- [ ] **Phase 8 : Tests multiplateformes, correctifs, exécutables, documentation**
+- [x] **Phase 8 : Tests multiplateformes, correctifs, exécutables, documentation**
   - `integration_test`, vérifications de performance, builds disponibles (Web, + instructions/CI pour Android/Windows/iOS/macOS), `README.md`.
   - Tag Git : `phase-8`.
+  - **Livré après le tag phase-8** (commits `54237e6` / `39a2056` / `46ed238`) — fonctionnalité « 5 meilleurs mots de fin de manche » (sections 3.2, 4, 5, 9, 12, A10) :
+    - `FrenchDictionary.findBestWords()` (accents conservés, tri A10, 9 lettres = 18 pts).
+    - Appel par l'arbitre en fin de manche ; `RoundState.bestWords` + sérialisation JSON.
+    - Affichage écran résultat (`game_flow_screen.dart`) + repérage du mot du joueur dans la liste.
+    - Tests section 12 : 5 cas dans `gilous_dict_test.dart` + widget test app. Tous verts.
+  - ⚠ **Mode contre le bot (cahier v1.4, « section 8 bis », A11)** : commit `f14eb3c` **wip, non vérifié**, **hors périmètre du cahier v1.2 fourni**. À arbitrer par le propriétaire (fournir v1.4 ou faire retirer). Code laissé intact.
 
 ---
 
@@ -110,3 +116,4 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
 2. Pour compiler Android / Windows localement : installer Android SDK (`cmdline-tools`) et/ou Visual Studio (« Développement Desktop en C++ »).
 3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
+
