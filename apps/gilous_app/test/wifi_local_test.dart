@@ -97,8 +97,8 @@ void main() {
   testWidgets('OnlineGameScreen affiche QR code et lien invite en hote Wi-Fi',
       (WidgetTester tester) async {
     final bridge = _TestWifiBridge();
-    final dict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT'},
+    final dict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
       tiebreakWords: const <String>['MAISON'],
     );
 

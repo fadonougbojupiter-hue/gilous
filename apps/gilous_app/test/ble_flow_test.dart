@@ -105,7 +105,7 @@ class _FakeBleTransport implements GameTransport {
     _states.add(_current);
   }
 
-  @override
+    @override
   Future<void> send(ProtocolMessage message) async {
     if (message.type == MessageType.join) {
       final engine = GameEngine(
@@ -114,6 +114,7 @@ class _FakeBleTransport implements GameTransport {
         totalRounds: totalRounds,
         wordExists: dictionary.containsNormalized,
         pickTiebreakWord: dictionary.pickTiebreakWord,
+        dictionary: dictionary,
         seed: 1,
       );
       engine.addPlayer(
@@ -195,8 +196,8 @@ void main() {
   testWidgets(
     'SetupMatchScreen affiche fallback Wi-Fi/Internet si BLE refuse',
     (WidgetTester tester) async {
-      final dict = FrenchDictionary.fromSets(
-        words: const <String>{'CHAT'},
+      final dict = FrenchDictionary.fromData(
+        wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
         tiebreakWords: const <String>['MAISON'],
       );
       await tester.pumpWidget(
@@ -229,8 +230,8 @@ void main() {
     'Hote BLE lance OnlineGameScreen avec code de salle GATT',
     (WidgetTester tester) async {
       final bridge = _FakeBleHostBridge();
-      final dict = FrenchDictionary.fromSets(
-        words: const <String>{'CHAT'},
+      final dict = FrenchDictionary.fromData(
+        wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
         tiebreakWords: const <String>['MAISON'],
       );
       await tester.pumpWidget(

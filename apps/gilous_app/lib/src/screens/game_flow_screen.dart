@@ -411,6 +411,14 @@ class _RoundSummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLast = round.roundNumber >= snapshot.totalRounds;
+    final playerWords = <String, String>{};
+    for (final p in snapshot.players) {
+      final sub = round.submissionsByPlayer[p.id];
+      if (sub != null && sub.rawWord.isNotEmpty) {
+        playerWords[p.id] = sub.rawWord.toUpperCase();
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -429,39 +437,91 @@ class _RoundSummaryView extends StatelessWidget {
         const SizedBox(height: 16),
         Expanded(
           child: ListView(
-            children: snapshot.players.map((p) {
-              final sub = round.submissionsByPlayer[p.id];
-              final pen = round.penaltiesByPlayer[p.id] ?? 0;
-              final wordLabel = (sub == null || sub.rawWord.isEmpty)
-                  ? 'Aucun mot'
-                  : sub.rawWord.toUpperCase();
-              final statusColor = (sub != null && sub.valid)
-                  ? GilousColors.successGreen
-                  : GilousColors.textMuted;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  title: Text(
-                    p.pseudo,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    '$wordLabel · ${sub?.valid == true ? 'Valide (+${sub!.points} pts)' : 'Non valide (0 pt)'}'
-                    '${pen < 0 ? ' · Pénalités : $pen pts' : ''}',
-                    style: TextStyle(color: statusColor),
-                  ),
-                  trailing: Text(
-                    '${round.scoreForPlayer(p.id)} pts',
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
-                      color: GilousColors.lemonAccent,
+            children: <Widget>[
+              ...snapshot.players.map((p) {
+                final sub = round.submissionsByPlayer[p.id];
+                final pen = round.penaltiesByPlayer[p.id] ?? 0;
+                final wordLabel = (sub == null || sub.rawWord.isEmpty)
+                    ? 'Aucun mot'
+                    : sub.rawWord.toUpperCase();
+                final statusColor = (sub != null && sub.valid)
+                    ? GilousColors.successGreen
+                    : GilousColors.textMuted;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    title: Text(
+                      p.pseudo,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '$wordLabel · ${sub?.valid == true ? 'Valide (+${sub!.points} pts)' : 'Non valide (0 pt)'}'
+                      '${pen < 0 ? ' · Pénalités : $pen pts' : ''}',
+                      style: TextStyle(color: statusColor),
+                    ),
+                    trailing: Text(
+                      '${round.scoreForPlayer(p.id)} pts',
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                        color: GilousColors.lemonAccent,
+                      ),
                     ),
                   ),
+                );
+              }),
+              if (round.bestWords.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                Text(
+                  '5 meilleurs mots possibles',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: GilousColors.lemonAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                  textAlign: TextAlign.center,
                 ),
-              );
-            }).toList(),
+                const SizedBox(height: 8),
+                ...round.bestWords.map((bw) {
+                  final isPlayerWord = playerWords.values.any(
+                    (w) => w == bw.normalizedWord,
+                  );
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    color: isPlayerWord
+                        ? GilousColors.lemonAccent.withValues(alpha: 0.15)
+                        : null,
+                    child: ListTile(
+                      dense: true,
+                      leading: isPlayerWord
+                          ? const Icon(Icons.star_rounded,
+                              color: GilousColors.lemonAccent, size: 20)
+                          : null,
+                      title: Text(
+                        bw.displayWord,
+                        style: TextStyle(
+                          fontWeight: isPlayerWord
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: isPlayerWord
+                              ? GilousColors.lemonAccent
+                              : GilousColors.textLight,
+                        ),
+                      ),
+                      trailing: Text(
+                        '+${bw.points} pts',
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: GilousColors.lemonAccent,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ],
           ),
         ),
         ElevatedButton(

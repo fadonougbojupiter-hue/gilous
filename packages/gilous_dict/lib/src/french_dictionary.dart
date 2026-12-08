@@ -73,6 +73,7 @@ class FrenchDictionary {
     required Map<String, String> wordsWithDisplay,
     required List<String> tiebreakWords,
   })  : _words = Map<String, String>.unmodifiable(wordsWithDisplay),
+        _wordSet = Set<String>.unmodifiable(wordsWithDisplay.keys),
         _tiebreakWords = List<String>.unmodifiable(tiebreakWords);
 
   factory FrenchDictionary.fromGzipBytes(
@@ -111,13 +112,14 @@ class FrenchDictionary {
   }
 
   final Map<String, String> _words; // normalized -> display (accented) form
+  final Set<String> _wordSet; // for fast contains checks
   final List<String> _tiebreakWords;
 
   int get wordCount => _words.length;
   int get tiebreakCount => _tiebreakWords.length;
 
   bool containsNormalized(String normalizedWord) =>
-      _words.containsKey(normalizedWord);
+      _wordSet.contains(normalizedWord);
 
   bool containsRaw(String rawWord) {
     final norm = normalizeFrenchWord(rawWord);

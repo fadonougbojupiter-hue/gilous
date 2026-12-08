@@ -84,8 +84,13 @@ void main() {
     late int port;
 
     setUp(() async {
-      dict = FrenchDictionary.fromSets(
-        words: const <String>{'CHAT', 'CHATS', 'MAISON', 'MAT'},
+      dict = FrenchDictionary.fromData(
+        wordsWithDisplay: const <String, String>{
+          'CHAT': 'chat',
+          'CHATS': 'chats',
+          'MAISON': 'maison',
+          'MAT': 'mat',
+        },
         tiebreakWords: const <String>['MAISON'],
       );
       server = GilousServer(

@@ -8,8 +8,13 @@ import 'package:gilous_dict/gilous_dict.dart';
 void main() {
   testWidgets('Parcours complet 2 joueurs sur un appareil (accueil -> resultats)',
       (WidgetTester tester) async {
-    final testDict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT', 'CHATS', 'MAT', 'MAISON'},
+    final testDict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{
+        'CHAT': 'chat',
+        'CHATS': 'chats',
+        'MAT': 'mat',
+        'MAISON': 'maison',
+      },
       tiebreakWords: const <String>['MAISON'],
     );
 
@@ -97,6 +102,16 @@ void main() {
     expect(find.text('Fin de la manche 1'), findsOneWidget);
     expect(find.textContaining('CHAT'), findsOneWidget);
     expect(find.textContaining('MAT'), findsOneWidget);
+
+    // Verifier l'affichage des 5 meilleurs mots possibles (Section 9, A10).
+    await tester.pumpAndSettle();
+    expect(find.text('5 meilleurs mots possibles'), findsOneWidget);
+    // Scroller pour rendre les elements de la liste visibles.
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    // Au moins CHAT et MAT doivent apparaitre dans la liste.
+    expect(find.textContaining('chat'), findsAtLeast(1));
+    expect(find.textContaining('mat'), findsAtLeast(1));
 
     await tester.tap(find.byKey(const Key('btn_next_round')));
     await tester.pump();

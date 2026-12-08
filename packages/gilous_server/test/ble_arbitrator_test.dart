@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 void main() {
   test('Phase 6 - Partie complete sur BleLocalArbitrator + BleGattTransport MTU 23',
       () async {
-    final dict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT', 'MAT'},
+    final dict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{'CHAT': 'chat', 'MAT': 'mat'},
       tiebreakWords: const <String>['MAISON'],
     );
 

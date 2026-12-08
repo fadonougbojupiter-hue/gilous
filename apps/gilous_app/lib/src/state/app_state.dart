@@ -242,6 +242,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       totalRounds: totalRounds,
       wordExists: dict.containsNormalized,
       pickTiebreakWord: dict.pickTiebreakWord,
+      dictionary: dict,
       seed: seed ?? Random().nextInt(1 << 24),
       createdAt: now,
     );
@@ -272,6 +273,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       snapshot: saved,
       wordExists: dict.containsNormalized,
       pickTiebreakWord: dict.pickTiebreakWord,
+      dictionary: dict,
     );
     _engine = engine;
     final now = DateTime.now().toUtc();
@@ -355,6 +357,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       ),
       wordExists: dict.containsNormalized,
       pickTiebreakWord: dict.pickTiebreakWord,
+      dictionary: dict,
     );
   }
 

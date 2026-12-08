@@ -39,6 +39,10 @@ void main() {
       wordExists: (w) => w == 'CHAT',
       pickTiebreakWord: (_, {required minLength, required maxLength, required exclude}) =>
           'MAISON',
+      dictionary: FrenchDictionary.fromData(
+        wordsWithDisplay: const <String, String>{'CHAT': 'chat', 'MAISON': 'maison'},
+        tiebreakWords: const <String>['MAISON'],
+      ),
       seed: 1,
     );
     engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
@@ -58,8 +62,8 @@ void main() {
 
   testWidgets('HistoryScreen importe et exporte JSON, HomeScreen propose reprise',
       (WidgetTester tester) async {
-    final dict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT'},
+    final dict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
       tiebreakWords: const <String>['MAISON'],
     );
     final engine = GameEngine(
@@ -68,6 +72,7 @@ void main() {
       totalRounds: 1,
       wordExists: dict.containsNormalized,
       pickTiebreakWord: dict.pickTiebreakWord,
+      dictionary: dict,
       seed: 1,
     );
     engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));

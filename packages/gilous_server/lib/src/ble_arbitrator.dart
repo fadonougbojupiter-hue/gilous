@@ -22,6 +22,7 @@ class BleLocalArbitrator {
           totalRounds: totalRounds,
           wordExists: dictionary.containsNormalized,
           pickTiebreakWord: dictionary.pickTiebreakWord,
+          dictionary: dictionary,
           seed: seed,
           createdAt: (nowProvider ?? DateTime.now)().toUtc(),
         );

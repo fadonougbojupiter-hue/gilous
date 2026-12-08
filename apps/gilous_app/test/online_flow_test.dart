@@ -47,8 +47,8 @@ void main() {
   testWidgets('OnlineGameScreen affiche salle attente puis partie en cours',
       (WidgetTester tester) async {
     final transport = _LoopbackTransport();
-    final dict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT'},
+    final dict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
       tiebreakWords: const <String>['MAISON'],
     );
     final engine = GameEngine(
@@ -57,6 +57,7 @@ void main() {
       totalRounds: 1,
       wordExists: dict.containsNormalized,
       pickTiebreakWord: dict.pickTiebreakWord,
+      dictionary: dict,
       seed: 1,
     );
     engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));

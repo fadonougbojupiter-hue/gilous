@@ -49,8 +49,8 @@ void main() {
 
   testWidgets('Mise en page responsive sans debordement mobile et grand ecran',
       (WidgetTester tester) async {
-    final dict = FrenchDictionary.fromSets(
-      words: const <String>{'CHAT'},
+    final dict = FrenchDictionary.fromData(
+      wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
       tiebreakWords: const <String>['MAISON'],
     );
 
