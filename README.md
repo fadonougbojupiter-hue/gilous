@@ -7,10 +7,10 @@ Jeu de lettres compétitif français à 2 joueurs en manches, développé en Dar
 | Paquet | Rôle |
 |---|---|
 | `packages/gilous_engine` | Moteur pur Dart indépendant de l'interface et du réseau (`RulesConfig`, `GameEngine`, `WordNormalizer`, départage, simulation). |
-| `packages/gilous_dict` | Dictionnaire français hors ligne (`153 575` mots de 1 à 9 lettres, `347,8 Ko` gzippé) et `2 000` mots de départage sans ambiguïté d'anagramme. |
+| `packages/gilous_dict` | Dictionnaire français hors ligne (`153 527` mots de 1 à 9 lettres, `347,7 Ko` gzippé) et `2 000` mots de départage sans ambiguïté d'anagramme. Pluriels, conjugaisons et accents acceptés ; prénoms et anglicismes exclus via `tools/build_dict/exclusions.txt` (voir section Dictionnaire ci-dessous). |
 | `packages/gilous_net` | Protocole JSON partagé, interface `GameTransport`, transport WebSocket (`WsGameTransport`), fragmentation & transport BLE GATT (`BleChunker`, `BleGattTransport`). |
 | `packages/gilous_server` | Serveur WebSocket arbitre (`GilousServer` via `shelf`), client web invité HTTP local, arbitre BLE (`BleLocalArbitrator`). |
-| `apps/gilous_app` | Application Flutter (Riverpod) pour Android, iOS, Windows, macOS et Web : mode 2 joueurs sur 1 appareil, Internet, Wi-Fi local, Bluetooth LE, sons, persistance & export/import JSON. |
+| `apps/gilous_app` | Application Flutter (Riverpod) pour Android, iOS, Windows, macOS et Web : mode 2 joueurs sur 1 appareil, Internet, Wi-Fi local, Bluetooth LE, affichage des 5 meilleurs mots de fin de manche, sons, persistance & export/import JSON. |
 | `tools/build_dict` | Pipeline reproductible d'extraction Wiktionnaire français (`build_dict.py`, `inclusions.txt`, `exclusions.txt`). |
 | `tools/build_sounds` | Générateur reproductible des 4 effets sonores WAV (`gen_sounds.py`). |
 
@@ -55,9 +55,18 @@ flutter build windows          # Windows (nécessite Visual Studio C++)
 ## Modes multijoueurs
 
 1. **2 joueurs sur un appareil** : écran de passation automatique avant et après chaque saisie pour masquer le mot à l'adversaire.
-2. **Internet** : serveur WebSocket (`wss://` en production, `ws://` en local), codes de salle à 6 caractères sans `O/0/I/1`, battement de cœur 5 s, reconnexion 60 s.
+2. **Internet** : serveur WebSocket (`wss://` en production, `ws://` en local), codes de salle à 6 caractères sans `O/0/I/1`, battement de cœur 5 s, reconnexion 60 s (coupure de 30 s testée bout en bout avec 2 clients simulés et instantané complet à la reconnexion, dans `packages/gilous_server/test/gilous_server_test.dart`).
 3. **Wi-Fi local (sans Internet)** : l'hôte natif lance un serveur WebSocket + HTTP local, annonce `_gilous._tcp` via mDNS (`nsd`) et affiche un QR code ainsi qu'un lien HTTP permettant à un invité navigateur de jouer sans contenu mixte HTTPS/WS.
 4. **Bluetooth LE (sans Internet)** : service GATT personnalisé avec fragmentation par MTU. Un navigateur ne peut pas être hôte ; en invité Web, seuls Chrome et Edge sont compatibles (Safari/iOS Web redirigés vers Wi-Fi local ou Internet).
+
+À la fin de chaque manche, les **5 meilleurs mots** formables avec les 9 lettres sont affichés avec leurs points (point provisoire A10).
+
+> **Mode contre le bot (WIP, hors périmètre)** : un mode contre le bot est présent dans le code (cahier v1.4, section 8 bis, A11), mais il est **non vérifié** et ne fait pas partie de la version livrée tant que le propriétaire n'a pas arbitré son cahier des charges. Son test de parcours complet (`bot_flow_test.dart`) est actuellement en échec connu. Ne pas le considérer comme une fonctionnalité 1.0.
+
+## Dictionnaire : liste de contrôle et régénération
+
+- Pluriels (y compris irréguliers), conjugaisons courantes et accents (avec ou sans accent) sont acceptés. Les prénoms et anglicismes présents dans la source sont refusés via les 48 exclusions de `tools/build_dict/exclusions.txt` ; les homographes français à part entière (pierre, olivier, thé, place, point, user…) sont conservés et documentés dans ce fichier. Couverture complète par les tests de `packages/gilous_dict/test/gilous_dict_test.dart` (groupe « liste de controle dictionnaire »).
+- Régénération hors ligne si la source est déjà présente localement : `python tools/build_dict/build_dict.py` (lit `tmp/kaikki-french.jsonl.gz` par défaut). Sinon, télécharger d'abord la source depuis kaikki.org (environ 59 Mo) selon `tools/build_dict/README.md`, puis relancer le script. Vérifier ensuite avec `dart test` dans `packages/gilous_dict`.
 
 ## Licences et attributions
 
@@ -67,7 +76,7 @@ flutter build windows          # Windows (nécessite Visual Studio C++)
 
 ## Vérifications restant à la charge du propriétaire
 
-1. **Arbitrage des points provisoires Annexe A (`A1` à `A9`)** dans `packages/gilous_engine/lib/src/rules_config.dart`.
+1. **Arbitrage des points provisoires Annexe A (`A1` à `A10`)** dans `packages/gilous_engine/lib/src/rules_config.dart`. Le point `A11` (mode contre le bot) reste en attente d'un arbitrage séparé avec son cahier des charges.
 2. **Tests matériels sur 2 appareils réels** :
    - Partie complète en **Bluetooth LE** entre deux téléphones physiques (Android/iOS).
    - Découverte **mDNS** et connexion invité navigateur sur réseau **Wi-Fi local** réel.

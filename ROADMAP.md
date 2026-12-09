@@ -95,6 +95,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - [x] **Phase 8 : Tests multiplateformes, correctifs, exécutables, documentation**
   - `integration_test`, vérifications de performance, builds disponibles (Web, + instructions/CI pour Android/Windows/iOS/macOS), `README.md`.
   - Tag Git : `phase-8`.
+  - **README final (tâche d)** : compteurs du dictionnaire mis à jour (153 527 mots), meilleurs mots A10 documentés, test de coupure de 30 s cité, section dictionnaire (liste de contrôle, 48 exclusions, régénération hors ligne ou téléchargement de la source), avertissement explicite sur le bot WIP hors périmètre avec son échec de test connu, arbitrage A1-A10 (A11 en attente séparée).
   - **Livré après le tag phase-8** (commits `54237e6` / `39a2056` / `46ed238`) — fonctionnalité « 5 meilleurs mots de fin de manche » (sections 3.2, 4, 5, 9, 12, A10) :
     - `FrenchDictionary.findBestWords()` (accents conservés, tri A10, 9 lettres = 18 pts).
     - Appel par l'arbitre en fin de manche ; `RoundState.bestWords` + sérialisation JSON.
@@ -107,6 +108,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ## Tests en échec / Blocages
 - **1 test en échec préexistant (bot WIP, hors périmètre)** : `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » échoue (texte « Passation » introuvable, ligne 93), en lien avec les modifications bot non commitées présentes dans l'arbre de travail. Non corrigé conformément à l'arbitrage du propriétaire (option c : bot laissé en WIP). Tous les autres tests sont verts : 69 tests passés (engine 10, dict 25, net 6, server 5, app 23) sur la suite complète relancée après les tâches a et b.
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut échouer en suite complète parallèle sur machine chargée (4 s mesurés) alors qu'il passe isolément ; sans lien avec la régénération du dictionnaire (taille inchangée, 347,7 Ko).
+- **Déplacement libre des lettres non implémenté** : la section 3.2 du cahier v1.4 prévoit le glisser-déposer des tuiles pendant la recherche, mais l'application ne contient aucun geste de déplacement (vérifié par recherche dans `apps/gilous_app/lib`). Non documenté comme fonctionnalité dans le README. À arbitrer avec le périmètre v1.4, hors des tâches a/b/d.
 - **Blocages environnement** :
   - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
   - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.
