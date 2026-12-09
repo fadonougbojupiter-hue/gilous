@@ -18,8 +18,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
   - Windows desktop : Visual Studio (C++) manquant — **laissé tomber pour l'instant sur décision du propriétaire (09/12/2026)**, aucun téléchargement.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI)
 
-## Règles officielles v1.0 validées (ex-Annexe A1 à A10, validées le 09/12/2026)
-Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_config.dart` et confirmées par le propriétaire comme règles officielles de la version 1.0 :
+## Règles officielles v1.0 validées (ex-Annexe A1 à A11, validées le 09/12/2026)
+Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_config.dart` (et `BotController` pour A11) et confirmées par le propriétaire comme règles officielles de la version 1.0 :
 - **A1** : Mot de 9 lettres = 18 points (double), 1 pt/lettre sinon, aucun autre bonus.
 - **A2** : Lettre d'une mauvaise catégorie refusée, -3 points, le choisisseur rechoisit dans le temps restant ; les 26 lettres restent cliquables.
 - **A3** : Délai de 20 s dépassé = lettre tirée au hasard dans la catégorie annoncée, sans pénalité.
@@ -30,6 +30,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - **A8** : Accents acceptés (comparaison normalisée sans accent), tirets/apostrophes exclus, mots d'une lettre acceptés si présents au dictionnaire.
 - **A9** : Déconnexion > 60 s = manche perdue ; match perdu après 2 manches manquées.
 - **A10** : 5 meilleurs mots de fin de manche triés par points décroissants puis ordre alphabétique (formes accentuées conservées).
+- **A11** : Mode contre le bot à 5 niveaux (longueurs visées, fenêtres de temps, erreurs de catégorie 15%/8%/3%/0%/0%, départage 25%→100%).
 
 ---
 
@@ -103,12 +104,12 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
     - Affichage écran résultat (`game_flow_screen.dart`) + repérage du mot du joueur dans la liste.
     - Tests section 12 : 5 cas dans `gilous_dict_test.dart` + widget test app. Tous verts.
   - **Déplacement libre des lettres (Section 3.2, 5, 12 — livré le 09/12/2026)** : glisser-déposer souris & tactile dans `TactileWordSearchView` (`match_views.dart` — réordonner la rangée, glisser à la position voulue dans le mot, réordonner le mot, remettre dans la rangée, appui simple conservé, tuile unique sans perte ni duplication) ; couvert par `apps/gilous_app/test/tile_drag_drop_test.dart`.
-  - ⚠ **Mode contre le bot (cahier v1.4, « section 8 bis », A11)** : commits `f14eb3c` / `ea105b6` **wip, non vérifié**, **hors périmètre v1.0** (conservé avec `bot_flow_test.dart` en `skip` sur arbitrage du propriétaire).
+  - **Mode contre le bot (Section 8 bis, A11 — terminé et validé le 09/12/2026)** : 5 niveaux de difficulté via `BotController` (`bot_controller.dart`) + `FrenchDictionary.pickBotWord()`, garde anti-anticipation sur tirage/passation dans `app_state.dart`, et parcours complet bout en bout activé sans `skip` (`bot_flow_test.dart` + 13 tests `bot_controller_test.dart` + 9 tests `gilous_dict_test.dart`).
 
 ---
 
 ## Tests en échec / Blocages
-- **Aucun test en échec (09/12/2026)** : suite complète 100% verte — **70 tests passés** (engine 10, dict 25, net 6, server 5, app 24) et **1 skip explicite** (`bot_flow_test.dart`, `// WIP bot v1.4, hors périmètre`).
+- **Aucun test en échec ni skip (09/12/2026)** : suite complète 100% verte — **71 tests passés** (engine 10, dict 25, net 6, server 5, app 25), 0 skip, 0 échec.
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut varier sous forte charge parallèle ; passe dans la suite complète actuelle.
 - **Blocages environnement** :
   - Android : build APK debug **réussi** le 09/12/2026 (`app-debug.apk`, 176,6 Mo) malgré `cmdline-tools` manquant et licences au statut inconnu selon `flutter doctor -v` ; Gradle a installé automatiquement NDK 28.2, CMake 3.22.1 et les plateformes 34/35/36. Reste à faire par le propriétaire si besoin : installer « Android SDK Command-line Tools » via Android Studio pour un doctor 100% vert, et tester l'APK sur appareil réel. Build release/AAB non tenté.
@@ -118,7 +119,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Licence `flutter_blue_plus` 2.x : configurée en `License.nonprofit` (sans dépense) ; avant publication commerciale, acquérir la licence commerciale ou remplacer par un paquet BSD/MIT.
 
 ## Actions à faire par le propriétaire
-1. Règles A1 à A10 validées définitivement pour la v1.0 ; mode bot (v1.4 / A11) conservé en WIP hors périmètre v1.0.
+1. Règles A1 à A11 validées définitivement pour la v1.0 ; aucune règle en attente.
 2. Android : le build APK debug passe déjà (09/12/2026) ; pour un `flutter doctor` 100% vert, installer « Android SDK Command-line Tools » via Android Studio (SDK Manager) et accepter les licences, puis tester l'APK sur un téléphone réel. Windows : abandonné pour l'instant sur votre décision (09/12/2026) ; à reprendre seulement si vous installez Visual Studio (« Développement Desktop en C++ »).
 3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
 

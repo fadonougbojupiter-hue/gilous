@@ -646,7 +646,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   }
 
   void _pumpBot() {
-    if (state == null || _engine == null) return;
+    final cur = state;
+    if (cur == null || _engine == null) return;
+    if (cur.showingCoinToss || cur.handoffTargetPlayerId != null) return;
     _bot?.onStateChanged();
   }
 

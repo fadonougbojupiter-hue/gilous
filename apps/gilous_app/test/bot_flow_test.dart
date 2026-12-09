@@ -6,7 +6,6 @@ import 'package:gilous_app/src/state/app_state.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 
 void main() {
-  // WIP bot v1.4, hors périmètre
   testWidgets('Contre le bot: parcours complet, niveau 3', (
     WidgetTester tester,
   ) async {
@@ -50,29 +49,34 @@ void main() {
     await tester.pumpAndSettle();
 
     // Constitution des 9 lettres: humain et bot alternent annonce et choix.
-    for (var i = 0; i < 9; i++) {
-      // Annonce: le humain clique sa categorie, ou le bot reflechit (1-6 s).
-      final announceConsonant = find.byKey(Key('btn_announce_consonant'));
-      final announceVowel = find.byKey(Key('btn_announce_vowel'));
+    for (var step = 0; step < 30; step++) {
+      if (find.textContaining('Passation').evaluate().isNotEmpty ||
+          find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
+        break;
+      }
+      // Annonce: l'humain clique sa categorie, ou le bot reflechit (1-6 s).
+      final announceConsonant = find.byKey(const Key('btn_announce_consonant'));
+      final announceVowel = find.byKey(const Key('btn_announce_vowel'));
       if (announceConsonant.evaluate().isNotEmpty ||
           announceVowel.evaluate().isNotEmpty) {
-        await tester.tap(
-          find.byKey(Key('btn_announce_consonant')),
-        );
+        await tester.tap(announceConsonant);
         await tester.pumpAndSettle();
-      } else if (find.textContaining('reflechit').evaluate().isNotEmpty) {
-        await tester.pump(const Duration(seconds: 8));
-        await tester.pumpAndSettle();
-      } else {
+      } else if (find.textContaining('réfléchit').evaluate().isNotEmpty) {
+        await tester.pump(const Duration(seconds: 7));
         await tester.pumpAndSettle();
       }
 
-      // Choix: le humain clique sa lettre, ou le bot reflechit (1-6 s).
+      if (find.textContaining('Passation').evaluate().isNotEmpty ||
+          find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
+        break;
+      }
+
+      // Choix: l'humain clique sa lettre, ou le bot choisit (1-6 s).
       final botChoose =
           find.text('Bot (niveau 3) choisit une VOYELLE').evaluate().isNotEmpty ||
               find.text('Bot (niveau 3) choisit une CONSONNE').evaluate().isNotEmpty;
-      if (find.textContaining('choisit une').evaluate().isNotEmpty && botChoose) {
-        await tester.pump(const Duration(seconds: 8));
+      if (botChoose) {
+        await tester.pump(const Duration(seconds: 7));
         await tester.pumpAndSettle();
       } else if (find.textContaining('choisit une').evaluate().isNotEmpty) {
         // C'est au joueur de choisir: on prend A (voyelle) ou B (consonne).
@@ -81,6 +85,7 @@ void main() {
         await tester.tap(find.byKey(Key(isVowelCategory ? 'key_A' : 'key_B')));
         await tester.pumpAndSettle();
       } else {
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
       }
     }
@@ -140,6 +145,5 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_history')));
     await tester.pumpAndSettle();
     expect(find.textContaining('contre le bot, niveau 3'), findsOneWidget);
-    // WIP bot v1.4, hors périmètre
-  }, skip: true);
+  });
 }
