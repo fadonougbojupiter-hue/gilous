@@ -18,8 +18,8 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
   - Windows desktop : Visual Studio (C++) manquant — **laissé tomber pour l'instant sur décision du propriétaire (09/12/2026)**, aucun téléchargement.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI)
 
-## Valeurs provisoires appliquées (Annexe A, en attente d'arbitrage)
-Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_config.dart` :
+## Règles officielles v1.0 validées (ex-Annexe A1 à A10, validées le 09/12/2026)
+Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_config.dart` et confirmées par le propriétaire comme règles officielles de la version 1.0 :
 - **A1** : Mot de 9 lettres = 18 points (double), 1 pt/lettre sinon, aucun autre bonus.
 - **A2** : Lettre d'une mauvaise catégorie refusée, -3 points, le choisisseur rechoisit dans le temps restant ; les 26 lettres restent cliquables.
 - **A3** : Délai de 20 s dépassé = lettre tirée au hasard dans la catégorie annoncée, sans pénalité.
@@ -29,6 +29,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - **A7** : Un seul mot par manche, soumission unique et définitive, validité révélée en fin de manche (fin quand les deux ont validé ou à 3:00).
 - **A8** : Accents acceptés (comparaison normalisée sans accent), tirets/apostrophes exclus, mots d'une lettre acceptés si présents au dictionnaire.
 - **A9** : Déconnexion > 60 s = manche perdue ; match perdu après 2 manches manquées.
+- **A10** : 5 meilleurs mots de fin de manche triés par points décroissants puis ordre alphabétique (formes accentuées conservées).
 
 ---
 
@@ -101,14 +102,14 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
     - Appel par l'arbitre en fin de manche ; `RoundState.bestWords` + sérialisation JSON.
     - Affichage écran résultat (`game_flow_screen.dart`) + repérage du mot du joueur dans la liste.
     - Tests section 12 : 5 cas dans `gilous_dict_test.dart` + widget test app. Tous verts.
-  - ⚠ **Mode contre le bot (cahier v1.4, « section 8 bis », A11)** : commit `f14eb3c` **wip, non vérifié**, **hors périmètre du cahier v1.2 fourni**. À arbitrer par le propriétaire (fournir v1.4 ou faire retirer). Code laissé intact.
+  - **Déplacement libre des lettres (Section 3.2, 5, 12 — livré le 09/12/2026)** : glisser-déposer souris & tactile dans `TactileWordSearchView` (`match_views.dart` — réordonner la rangée, glisser à la position voulue dans le mot, réordonner le mot, remettre dans la rangée, appui simple conservé, tuile unique sans perte ni duplication) ; couvert par `apps/gilous_app/test/tile_drag_drop_test.dart`.
+  - ⚠ **Mode contre le bot (cahier v1.4, « section 8 bis », A11)** : commits `f14eb3c` / `ea105b6` **wip, non vérifié**, **hors périmètre v1.0** (conservé avec `bot_flow_test.dart` en `skip` sur arbitrage du propriétaire).
 
 ---
 
 ## Tests en échec / Blocages
-- **Aucun test en échec (09/12/2026, passe finale)** : suite complète 100% verte — 69 tests passés (engine 10, dict 25, net 6, server 5, app 23) et 1 skip explicite. Le test bot `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » est mis en `skip: true` avec le commentaire `// WIP bot v1.4, hors périmètre` (sur décision du propriétaire en clôture de session) ; le code bot reste WIP non commité dans l'arbre de travail, hors périmètre (option c).
-- **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut échouer en suite complète parallèle sur machine chargée (4 s mesurés) alors qu'il passe isolément ; sans lien avec la régénération du dictionnaire (taille inchangée, 347,7 Ko).
-- **Déplacement libre des lettres non implémenté** : la section 3.2 du cahier v1.4 prévoit le glisser-déposer des tuiles pendant la recherche, mais l'application ne contient aucun geste de déplacement (vérifié par recherche dans `apps/gilous_app/lib`). Non documenté comme fonctionnalité dans le README. À arbitrer avec le périmètre v1.4, hors des tâches a/b/d.
+- **Aucun test en échec (09/12/2026)** : suite complète 100% verte — **70 tests passés** (engine 10, dict 25, net 6, server 5, app 24) et **1 skip explicite** (`bot_flow_test.dart`, `// WIP bot v1.4, hors périmètre`).
+- **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut varier sous forte charge parallèle ; passe dans la suite complète actuelle.
 - **Blocages environnement** :
   - Android : build APK debug **réussi** le 09/12/2026 (`app-debug.apk`, 176,6 Mo) malgré `cmdline-tools` manquant et licences au statut inconnu selon `flutter doctor -v` ; Gradle a installé automatiquement NDK 28.2, CMake 3.22.1 et les plateformes 34/35/36. Reste à faire par le propriétaire si besoin : installer « Android SDK Command-line Tools » via Android Studio pour un doctor 100% vert, et tester l'APK sur appareil réel. Build release/AAB non tenté.
   - Windows desktop : Visual Studio (C++) manquant — **abandonné pour l'instant sur décision du propriétaire (09/12/2026)**. Compilation EXE Windows non tentée sur ce poste.
@@ -117,7 +118,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Licence `flutter_blue_plus` 2.x : configurée en `License.nonprofit` (sans dépense) ; avant publication commerciale, acquérir la licence commerciale ou remplacer par un paquet BSD/MIT.
 
 ## Actions à faire par le propriétaire
-1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
+1. Règles A1 à A10 validées définitivement pour la v1.0 ; mode bot (v1.4 / A11) conservé en WIP hors périmètre v1.0.
 2. Android : le build APK debug passe déjà (09/12/2026) ; pour un `flutter doctor` 100% vert, installer « Android SDK Command-line Tools » via Android Studio (SDK Manager) et accepter les licences, puis tester l'APK sur un téléphone réel. Windows : abandonné pour l'instant sur votre décision (09/12/2026) ; à reprendre seulement si vous installez Visual Studio (« Développement Desktop en C++ »).
 3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
 
