@@ -7,8 +7,8 @@ typedef ScheduleLater = void Function() Function(
     Duration delay, void Function() callback);
 
 /// Pilote le second joueur contre le bot (Section 8 bis, A11).
-/// Le bot ne lit jamais le mot du joueur : son mot est calcule a partir
-/// des 9 lettres seulement, via gilous_dict. Resultat reproductible a graine.
+/// Le bot ne lit jamais le mot du joueur : son mot est calculé à partir
+/// des 9 lettres seulement, via gilous_dict. Résultat reproductible à graine.
 class BotController {
   BotController({
     required this.dict,
@@ -77,7 +77,7 @@ class BotController {
   int _lastTiebreakAttempt = -1;
   int _lastSuddenDeathAttempt = -1;
 
-  /// Appele par le propriétaire a chaque changement d'etat de la partie.
+  /// Appelé par le propriétaire à chaque changement d'état de la partie.
   void onStateChanged() {
     final snap = snapshot();
     if (snap.status == MatchStatus.finished ||
@@ -148,14 +148,14 @@ class BotController {
     )?.normalizedWord ??
         '';
     if (round.submissionsByPlayer.containsKey(humanId)) {
-      // Le joueur a valide avant le moment prevu : le bot valide aussitot.
+      // Le joueur a validé avant le moment prévu : le bot valide aussitôt.
       _pending?.call();
       _pending = null;
       submitWord(word);
       return;
     }
-    // Le bot souvite au moment prevu dans sa fenetre de niveau, si le joueur
-    // tarde a valider.
+    // Le bot soumet au moment prévu dans sa fenêtre de niveau, si le joueur
+    // tarde à valider.
     final window = _searchWindows[level]!;
     final delaySec = window.min + rng.nextInt(window.max - window.min + 1);
     final at = round.phaseStartedAt.add(Duration(seconds: delaySec));

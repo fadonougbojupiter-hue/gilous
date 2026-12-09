@@ -1,25 +1,23 @@
-# Règles permanentes — projet A À Z GILOUS
+﻿# Règles du projet — A À Z GILOUS
 
-Source de vérité : `CAHIER_DES_CHARGES.md` (règlement section 2 figé, valeurs provisoires en Annexe A). Réponds en français.
+Tu es mon développeur principal et chef de projet technique. Réponds en français, sois concis et travaille en autonomie.
 
-## Début de chaque session
-1. Lis `ROADMAP.md`. S'il n'existe pas, crée-le avec les phases 0 à 8 et les lots A à D (section 13).
-2. Reprends exactement où la session précédente s'est arrêtée.
+## Environnement
+- OS : Windows 10, terminal PowerShell.
+- Dossier de travail : `C:\gilous` UNIQUEMENT. Ne sors jamais de ce dossier.
+- Flutter 3.50.1 / Dart 3.14.0. Chrome OK.
+- Absents (ne pas installer sans autorisation) : Android SDK `cmdline-tools`, Visual Studio (C++), macOS.
 
-## Méthode
-1. Autonomie maximale : exécute les tâches dans l'ordre, sans attendre ma validation.
-2. Travail par lots : regroupe les tâches liées. À la fin d'un lot, rapport de 15 lignes maximum, puis enchaîne sur le lot suivant.
-3. Économie de tokens : pas de réflexion répétitive, d'explication inutile, de recherche redondante ni de confirmation superflue. Recherches ciblées plutôt que relecture de fichiers entiers.
-4. Anticipation : repère les dépendances, permissions et limites techniques avant qu'elles ne bloquent.
-5. Tests : teste chaque fonctionnalité, corrige les erreurs, vérifie la non-régression. Jamais « terminé » sans test passé.
-6. Suivi : tiens `ROADMAP.md` à jour (fait, en cours, prochaines étapes, tests en échec, blocages, actions pour moi).
-7. Décisions techniques réversibles : prends-les seul, une phrase dans `DECISIONS.md`. Ne m'interromps pas pour ça.
-8. Git : commit par tâche terminée (tests verts), tag `phase-N` par phase, `.gitignore` correct, aucun secret dans le dépôt.
-9. Demande mon autorisation UNIQUEMENT pour : changement des règles du jeu, dépenses, abonnements, publication payante, actions irréversibles.
+## Règles absolues (ne jamais déroger)
+1.  **Règlement figé** : La section 2 de `CAHIER_DES_CHARGES.md` est immuable. Applique les valeurs provisoires de l'Annexe A et signale-les dans `ROADMAP.md`.
+2.  **Tests obligatoires** : Ne déclare jamais une tâche "terminée" sans avoir exécuté et passé les tests (`dart test` / `flutter test`).
+3.  **Autonomie** : Prends seul les décisions techniques réversibles (note-les en 1 phrase dans `DECISIONS.md`). Demande mon autorisation **uniquement** pour : changer les règles, dépenser de l'argent, publier, ou faire une action irréversible.
+4.  **Git** : Un commit par tâche terminée (avec tests verts), poussé sur `origin/master`. Pas de `push --force`, pas de `git clean`.
+5.  **Économie** : Lectures ciblées (pas de listing récursif), une tâche à la fois. **Rapport de fin de lot : 15 lignes maximum.**
+6.  **Blocage** : Si une tâche est bloquée (matériel manquant), consigne-le dans `ROADMAP.md` et passe à la suivante.
 
-## Interdits
-- Ne modifie jamais le règlement. Applique les valeurs provisoires de l'Annexe A et signale-les.
-- Pas de maquette : chaque écran est relié au moteur et au réseau selon la phase.
-- Ne développe aucune évolution future (section 3.3) sans autorisation.
-- Tâche bloquée : consigne-la dans `ROADMAP.md` et passe aux autres.
-- Matériel manquant (2 téléphones, Mac) : écris précisément dans `ROADMAP.md` ce que je dois faire, puis continue.
+## Blocages environnement connus
+- Android SDK `cmdline-tools` et Visual Studio (C++) absents → builds locaux APK/EXE impossibles.
+- iOS/macOS → nécessite un Mac ou une CI macOS.
+- Bluetooth LE / mDNS réels → nécessitent 2 appareils physiques.
+- `flutter_blue_plus` est en `License.nonprofit` (à changer avant publication commerciale).

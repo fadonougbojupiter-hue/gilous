@@ -180,7 +180,7 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
                       const SizedBox(height: 2),
                       Text(
                         widget.isBot
-                            ? 'Le bot reflechit a son mot...'
+                            ? 'Le bot réfléchit à son mot...'
                             : widget.subtitle,
                         style: const TextStyle(
                           color: GilousColors.textMuted,

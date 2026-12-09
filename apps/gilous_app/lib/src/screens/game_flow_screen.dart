@@ -319,7 +319,7 @@ class GameFlowScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   if (isBotAnnouncing)
                     Text(
-                      '${bot!.pseudo} reflechit...',
+                      '${bot!.pseudo} réfléchit...',
                       style: Theme.of(context).textTheme.titleLarge,
                     )
                   else
