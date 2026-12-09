@@ -50,7 +50,8 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Tag Git : `phase-1`.
 - [x] **Phase 2 : `gilous_dict` et script de génération**
   - Script reproductible `tools/build_dict/build_dict.py` (source Wiktionnaire français `wiktextract` / `kaikki.org`, licence CC BY-SA, `inclusions.txt`, `exclusions.txt`).
-  - Dictionnaire produit : 153 575 mots normalisés (1 à 9 lettres), `347.8 Ko` gzippé (< 3 Mo), chargement < 2 s et validation < 50 ms.
+  - Dictionnaire produit : 153 527 mots normalisés (1 à 9 lettres), `347.7 Ko` gzippé (< 3 Mo), chargement < 2 s et validation < 50 ms.
+  - **Liste de contrôle dictionnaire (tâche b)** : sondage complet par catégorie puis 48 exclusions dans `exclusions.txt` (8 prénoms présents via entrées minuscules : Jacques, Alain, Isabelle, François, Catherine, Robert, Richard, Sylvie ; 40 anglicismes : computer, hello, water, house, email, meeting, phone, internet, software, hardware, challenge, leader, manager, marketing, business, kid, girl, boy, idea, man, hand, love, life, country, people, system, slow, hard, yes, back, body, party, book, job, coach, stress, stop, test, parking, weekend), régénération hors ligne depuis la source locale déjà présente (aucun téléchargement). Homographes français conservés et documentés dans `exclusions.txt` (pierre, olivier, louis, pascal, jean, marie, thé, part, place, point, question, minute, parent, face, art, change, moment, air, force, table, issue, user, car, service, office, lot, case). 6 tests de contrôle ajoutés dans `gilous_dict_test.dart` (pluriels, conjugaisons, accents avec/sans accent, prénoms refusés, anglais refusés, homographes conservés) : suite dictionnaire 25/25 verte.
   - Départage produit : 2 000 mots courants (6 à 9 lettres, `7.0 Ko` gzippé) sans ambiguïté d'anagramme.
   - **Nouveau** : formes accentuées conservées pour affichage (`fr_display_words.txt.gz`), fonction `findBestWords()` pour les 5 meilleurs mots de fin de manche.
   - 10/10 tests verts dans `gilous_dict` (dont 6 nouveaux pour `findBestWords`).
@@ -104,7 +105,8 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ---
 
 ## Tests en échec / Blocages
-- **1 test en échec préexistant (bot WIP, hors périmètre)** : `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » échoue (texte « Passation » introuvable, ligne 93), en lien avec les modifications bot non commitées présentes dans l'arbre de travail. Non corrigé conformément à l'arbitrage du propriétaire (option c : bot laissé en WIP). Tous les autres tests sont verts : 63 tests passés (engine 10, dict 19, net 6, server 5, app 23) sur la suite complète relancée après la tâche a.
+- **1 test en échec préexistant (bot WIP, hors périmètre)** : `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » échoue (texte « Passation » introuvable, ligne 93), en lien avec les modifications bot non commitées présentes dans l'arbre de travail. Non corrigé conformément à l'arbitrage du propriétaire (option c : bot laissé en WIP). Tous les autres tests sont verts : 69 tests passés (engine 10, dict 25, net 6, server 5, app 23) sur la suite complète relancée après les tâches a et b.
+- **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut échouer en suite complète parallèle sur machine chargée (4 s mesurés) alors qu'il passe isolément ; sans lien avec la régénération du dictionnaire (taille inchangée, 347,7 Ko).
 - **Blocages environnement** :
   - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
   - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.

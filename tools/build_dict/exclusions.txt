@@ -1,2 +1,63 @@
 # Mots exclus manuellement du dictionnaire (1 par ligne).
-# Noms propres ou formes indesirables eventuelles.
+# Liste de controle (tache b) : prenoms et anglicismes presents dans la source
+# Wiktionnaire (entrees minuscules derivees de noms propres ou emprunts a
+# l'anglais) retires apres sondage du dictionnaire et de la source kaikki.org.
+#
+# Prenoms exclus (formes presentes via des entrees minuscules) :
+JACQUES
+ALAIN
+ISABELLE
+FRANCOIS
+CATHERINE
+ROBERT
+RICHARD
+SYLVIE
+#
+# Anglicismes exclus (mots anglais presents comme emprunts dans la source fr) :
+COMPUTER
+HELLO
+WATER
+HOUSE
+EMAIL
+MEETING
+PHONE
+INTERNET
+SOFTWARE
+HARDWARE
+CHALLENGE
+LEADER
+MANAGER
+MARKETING
+BUSINESS
+KID
+GIRL
+BOY
+IDEA
+MAN
+HAND
+LOVE
+LIFE
+COUNTRY
+PEOPLE
+SYSTEM
+SLOW
+HARD
+YES
+BACK
+BODY
+PARTY
+BOOK
+JOB
+COACH
+STRESS
+STOP
+TEST
+PARKING
+WEEKEND
+#
+# Homographes francais conserves volontairement (mots francais a part entiere,
+# meme orthographe normalisee) : JEAN (tissu), MARIE (conjugaison de marier),
+# PIERRE (roche), OLIVIER (arbre), LOUIS (monnaie), PASCAL (unite),
+# LAURENT (conjugaison), THE (the), PART, PLACE, CASE, POINT, QUESTION, LOT,
+# SERVICE, CAR, MINUTE, PARENT, FACE, OFFICE, ART, CHANGE, MOMENT, AIR,
+# FORCE, TABLE, ISSUE, USER (verbe user).

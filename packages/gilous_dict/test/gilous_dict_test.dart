@@ -111,6 +111,109 @@ void main() {
     });
   });
 
+  group('FrenchDictionary - liste de controle dictionnaire (tache b)', () {
+    late FrenchDictionary dict;
+
+    setUpAll(() async {
+      final dictFile = File('lib/assets/fr_words_1_9.txt.gz');
+      final tbFile = File('lib/assets/fr_tiebreak.txt.gz');
+      final dwFile = File('lib/assets/fr_display_words.txt.gz');
+      dict = await FrenchDictionaryLoaderIo.loadFromFiles(
+        dictFile: dictFile,
+        tiebreakFile: tbFile,
+        displayWordsFile: dwFile.existsSync() ? dwFile : null,
+      );
+    });
+
+    test('pluriels reguliers et irreguliers acceptes', () {
+      const accepted = <String>[
+        'chats', 'maisons', 'belles', 'chevaux', 'yeux', 'travaux',
+        'bijoux', 'chapeaux', 'enfants', 'tables', 'livres', 'pommes',
+        'chiens', 'fleurs', 'portes', 'heureux', 'bonnes',
+      ];
+      for (final w in accepted) {
+        expect(dict.containsRaw(w), isTrue, reason: '$w doit etre accepte');
+      }
+    });
+
+    test('conjugaisons courantes acceptees', () {
+      const accepted = <String>[
+        'mangeons', 'finiront', 'parlent', 'finissez', 'allons', 'etes',
+        'suis', 'ont', 'faisons', 'pouvez', 'viendra', 'chantais',
+        'aimiez', 'mange', 'finis', 'parle', 'aimons', 'allez', 'vient',
+        'viennent',
+      ];
+      for (final w in accepted) {
+        expect(dict.containsRaw(w), isTrue, reason: '$w doit etre accepte');
+      }
+    });
+
+    test('accents acceptes avec ou sans accent', () {
+      const accepted = <String>[
+        'éléphant', 'garçon', 'cœur', 'café', 'être', 'hôpital',
+        'façade', 'œuvre', 'forêt', 'hôtel', 'pâte', 'noël', 'déjà', 'très',
+        'elephant', 'garcon', 'coeur', 'cafe', 'etre', 'hopital',
+        'facade', 'oeuvre', 'foret', 'hotel', 'pate', 'noel', 'deja', 'tres',
+      ];
+      for (final w in accepted) {
+        expect(dict.containsRaw(w), isTrue, reason: '$w doit etre accepte');
+      }
+    });
+
+    test('prenoms refuses', () {
+      const rejected = <String>[
+        'jacques', 'alain', 'isabelle', 'francois', 'catherine', 'robert',
+        'richard', 'sylvie', 'paul', 'michel', 'philippe', 'bernard',
+        'nathalie', 'christophe', 'sebastien', 'sébastien', 'mohamed',
+        'fatou', 'jeanne', 'lucas', 'emma', 'liam', 'sophia', 'sophie',
+        'nicolas', 'antoine', 'charles', 'henri', 'thomas', 'david',
+        'frederic', 'stephane', 'patrick', 'christian', 'daniel', 'eric',
+        'bruno', 'martine', 'valerie', 'sandrine', 'caroline',
+      ];
+      for (final w in rejected) {
+        expect(dict.containsRaw(w), isFalse, reason: '$w doit etre refuse');
+      }
+    });
+
+    test('anglais refuses', () {
+      const rejected = <String>[
+        'computer', 'hello', 'water', 'house', 'email', 'meeting', 'phone',
+        'internet', 'software', 'hardware', 'challenge', 'leader',
+        'manager', 'marketing', 'business', 'kid', 'girl', 'boy', 'idea',
+        'man', 'hand', 'love', 'life', 'country', 'people', 'system',
+        'slow', 'hard', 'yes', 'back', 'body', 'party', 'book', 'job',
+        'coach', 'stress', 'stop', 'test', 'parking', 'weekend', 'and',
+        'you', 'smartphone', 'happy', 'beautiful', 'dog', 'cat',
+        'download', 'upload', 'login', 'password', 'one', 'two', 'three',
+        'good', 'bad', 'big', 'small', 'fast', 'easy', 'work', 'play',
+        'game', 'player', 'team', 'school', 'city', 'world', 'time', 'day',
+        'night', 'morning', 'evening', 'today', 'tomorrow', 'yesterday',
+        'name', 'friend', 'family', 'child', 'way', 'thing', 'woman',
+        'eye', 'week', 'government', 'company', 'program', 'home', 'room',
+        'mother', 'area', 'money', 'story', 'fact', 'month', 'right',
+        'study', 'word', 'side', 'kind', 'head', 'father', 'power', 'hour',
+        'line', 'end', 'member', 'law', 'community', 'others', 'level',
+        'door', 'health', 'person', 'war', 'history', 'result', 'reason',
+        'research', 'teacher',
+      ];
+      for (final w in rejected) {
+        expect(dict.containsRaw(w), isFalse, reason: '$w doit etre refuse');
+      }
+    });
+
+    test('homographes francais conserves acceptes', () {
+      const accepted = <String>[
+        'pierre', 'olivier', 'louis', 'pascal', 'jean', 'marie', 'laurent',
+        'thé', 'part', 'place', 'point', 'question', 'minute', 'parent',
+        'face', 'art', 'change', 'moment', 'air', 'force', 'table',
+        'issue', 'user', 'car', 'service', 'office', 'lot', 'case',
+      ];
+      for (final w in accepted) {
+        expect(dict.containsRaw(w), isTrue, reason: '$w doit etre accepte');
+      }
+    });
+  });
+
   group('FrenchDictionary - meilleurs mots de fin de manche (Section 9, 12, A10)', () {
     late FrenchDictionary dict;
 
