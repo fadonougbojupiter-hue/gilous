@@ -64,7 +64,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - Test widget bout en bout vert (`widget_test.dart`) + validation manuelle dans Chrome OK.
   - Tag Git : `phase-3`.
 - [x] **Phase 4 : Mode Internet (`gilous_net` + `gilous_server` + client)**
-  - Serveur Dart (`shelf` + `shelf_web_socket`) implémenté dans `packages/gilous_server` (`GilousServer`, `MatchRoom`, code salle 6 chars sans `O/0/I/1`, expiration 10 min, limitation tentatives, revalidation dictionnaire serveur, reconnexion 60 s). Tests d'intégration serveur (`gilous_server_test.dart`, 2/2) verts.
+  - Serveur Dart (`shelf` + `shelf_web_socket`) implémenté dans `packages/gilous_server` (`GilousServer`, `MatchRoom`, code salle 6 chars sans `O/0/I/1`, expiration 10 min, limitation tentatives, revalidation dictionnaire serveur, reconnexion 60 s). Tests d'intégration serveur (`gilous_server_test.dart`, 5/5) verts, dont coupure de 30 s pendant la recherche (horloge contrôlable injectée, sous la grâce A9 de 60 s) puis reconnexion avec instantané complet vérifié (9 lettres, phase de recherche, mot adverse masqué, scores, meilleurs mots en résumé de manche).
   - Client `OnlineMatchController` + `OnlineGameScreen` + intégration `SetupMatchScreen` validés (`online_flow_test.dart` vert).
   - Non-régression complète du Lot B verte (22/22 tests).
   - Tag Git : `phase-4`.
@@ -104,7 +104,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ---
 
 ## Tests en échec / Blocages
-- Aucun test en échec à ce stade.
+- **1 test en échec préexistant (bot WIP, hors périmètre)** : `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » échoue (texte « Passation » introuvable, ligne 93), en lien avec les modifications bot non commitées présentes dans l'arbre de travail. Non corrigé conformément à l'arbitrage du propriétaire (option c : bot laissé en WIP). Tous les autres tests sont verts : 63 tests passés (engine 10, dict 19, net 6, server 5, app 23) sur la suite complète relancée après la tâche a.
 - **Blocages environnement** :
   - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
   - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.

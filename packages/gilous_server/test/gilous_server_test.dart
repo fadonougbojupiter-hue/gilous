@@ -265,6 +265,182 @@ void main() {
       expect(c1.lastSnapshot!.totalScores[reconnectedClient2.playerId], 0);
     });
 
+    test('coupure 30 s (horloge controlee) + reconnexion avec instantane complet',
+        () async {
+      var fakeNow = DateTime.now().toUtc();
+      final clockServer = GilousServer(
+        dictionary: dict,
+        tickInterval: const Duration(milliseconds: 100),
+        nowProvider: () => fakeNow,
+      );
+      final clockPort = await clockServer.start(
+        address: InternetAddress.loopbackIPv4,
+        port: 0,
+      );
+      addTearDown(clockServer.stop);
+      final wsUri = Uri.parse('ws://127.0.0.1:$clockPort/ws');
+
+      final c1 = _TestClient(WsGameTransport(wsUri));
+      final c2 = _TestClient(WsGameTransport(wsUri));
+      addTearDown(c1.dispose);
+      addTearDown(c2.dispose);
+      await c1.transport.connect();
+      await c2.transport.connect();
+
+      await c1.send(
+        MessageType.join,
+        payload: const <String, dynamic>{
+          'action': 'create',
+          'pseudo': 'Alice',
+          'avatarId': 2,
+          'totalRounds': 1,
+        },
+      );
+      await c1.waitUntil(() => c1.lastSnapshot != null);
+      final roomCode = c1.lastSnapshot!.matchId;
+      expect(RoomCodeGenerator.isValid(roomCode), isTrue);
+
+      await c2.send(
+        MessageType.join,
+        matchId: roomCode,
+        payload: const <String, dynamic>{
+          'pseudo': 'Bob',
+          'avatarId': 5,
+        },
+      );
+      await c1.waitUntil(() => c1.lastSnapshot?.status == MatchStatus.playing);
+      await c2.waitUntil(() => c2.lastSnapshot?.status == MatchStatus.playing);
+
+      const letters = <String>['C', 'H', 'A', 'T', 'S', 'M', 'E', 'L', 'O'];
+      _TestClient clientById(String pid) => c1.playerId == pid ? c1 : c2;
+      for (var i = 0; i < letters.length; i++) {
+        final round = c1.lastSnapshot!.currentRound!;
+        final announcer = clientById(round.currentAnnouncerId!);
+        final chooser = clientById(round.currentChooserId!);
+        final letter = letters[i];
+        final cat = RulesConfig.isVowel(letter)
+            ? LetterCategory.vowel
+            : LetterCategory.consonant;
+        await announcer.send(
+          MessageType.announce,
+          matchId: roomCode,
+          payload: <String, dynamic>{'category': cat.name},
+        );
+        await chooser.waitUntil(
+          () => chooser.lastSnapshot?.currentRound?.phase == RoundPhase.picking,
+        );
+        await chooser.send(
+          MessageType.pick,
+          matchId: roomCode,
+          payload: <String, dynamic>{'letter': letter},
+        );
+        await c1.waitUntil(
+          () => (c1.lastSnapshot?.currentRound?.picks.length ?? 0) == i + 1,
+        );
+        await c2.waitUntil(
+          () => (c2.lastSnapshot?.currentRound?.picks.length ?? 0) == i + 1,
+        );
+      }
+      await c1.waitUntil(
+        () => c1.lastSnapshot?.currentRound?.phase == RoundPhase.searching,
+      );
+
+      // Recherche : c1 soumet CHATS (5 pts), visible mais masque pour c2.
+      await c1.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: const <String, dynamic>{'word': 'CHATS'},
+      );
+      await c2.waitUntil(
+        () =>
+            c2.lastSnapshot?.currentRound?.submissionsByPlayer
+                .containsKey(c1.playerId) ??
+            false,
+      );
+
+      // Coupure reseau de c2, puis avancee d'horloge de 30 s (grace A9 : 60 s).
+      final savedPid = c2.playerId!;
+      final savedToken = c2.sessionToken!;
+      await c2.dispose();
+      await c1.waitUntil(
+        () => c1.inbox.any(
+          (m) =>
+              m.type == MessageType.event &&
+              m.payload['event'] == 'player_disconnected',
+        ),
+      );
+      fakeNow = fakeNow.add(const Duration(seconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(c1.lastSnapshot!.status, MatchStatus.playing);
+      expect(c1.lastSnapshot!.missedRoundsByPlayer[savedPid] ?? 0, 0);
+
+      // Reconnexion de c2 avec son jeton : instantane complet attendu.
+      final c2reco = _TestClient(WsGameTransport(wsUri));
+      addTearDown(c2reco.dispose);
+      c2reco.playerId = savedPid;
+      await c2reco.transport.connect();
+      await c2reco.send(
+        MessageType.join,
+        matchId: roomCode,
+        payload: <String, dynamic>{
+          'pseudo': 'Bob',
+          'sessionToken': savedToken,
+        },
+      );
+      await c2reco.waitUntil(() => c2reco.lastSnapshot != null);
+      final snap = c2reco.lastSnapshot!;
+      expect(snap.matchId, roomCode);
+      expect(snap.mode, MatchMode.internet);
+      expect(snap.status, MatchStatus.playing);
+      expect(
+        snap.players.map((p) => p.pseudo),
+        containsAll(<String>['Alice', 'Bob']),
+      );
+      expect(snap.currentRound, isNotNull);
+      expect(snap.currentRound!.phase, RoundPhase.searching);
+      expect(snap.currentRound!.letters, letters);
+      expect(snap.totalScores[c1.playerId], 0);
+      expect(snap.totalScores[savedPid], 0);
+      expect(snap.missedRoundsByPlayer[savedPid] ?? 0, 0);
+      final masked = snap.currentRound!.submissionsByPlayer[c1.playerId]!;
+      expect(masked.rawWord, isEmpty);
+
+      await c1.waitUntil(
+        () => c1.inbox.any(
+          (m) =>
+              m.type == MessageType.event &&
+              m.payload['event'] == 'player_reconnected',
+        ),
+      );
+
+      // La partie continue normalement apres reconnexion.
+      await c2reco.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: const <String, dynamic>{'word': 'CHAT'},
+      );
+      await c1.waitUntil(
+        () => c1.lastSnapshot?.currentRound?.phase == RoundPhase.roundSummary,
+      );
+      final best = c1.lastSnapshot!.currentRound!.bestWords;
+      expect(best, isNotEmpty);
+      expect(best.length, lessThanOrEqualTo(5));
+      expect(best.first.points, 5);
+      for (var i = 1; i < best.length; i++) {
+        expect(best[i - 1].points, greaterThanOrEqualTo(best[i].points));
+      }
+
+      await c1.send(MessageType.ready, matchId: roomCode);
+      await c2reco.send(MessageType.ready, matchId: roomCode);
+      await c1.waitUntil(() => c1.lastSnapshot?.status == MatchStatus.finished);
+      await c2reco.waitUntil(
+        () => c2reco.lastSnapshot?.status == MatchStatus.finished,
+      );
+      expect(c1.lastSnapshot!.winnerId, c1.playerId);
+      expect(c1.lastSnapshot!.totalScores[c1.playerId], 5);
+      expect(c1.lastSnapshot!.totalScores[savedPid], 4);
+    });
+
     test('limitation de tentatives sur codes invalides et endpoint /health', () async {
       final httpClient = HttpClient();
       addTearDown(httpClient.close);
