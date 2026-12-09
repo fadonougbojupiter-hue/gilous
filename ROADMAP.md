@@ -11,11 +11,11 @@ Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGE
   - `gilous_engine` : appel automatique en `_finalizeRound`, résultat inclus dans `RoundState.bestWords` et protocole JSON.
   - `gilous_app` : affichage dans `_RoundSummaryView` avec points, surbrillance si mot du joueur dans la liste.
   - Tests unitaires (`gilous_dict`), d'intégration (`gilous_engine`), widget (`gilous_app`) tous verts.
-- **Environnement vérifié (`flutter doctor`)** :
+- **Environnement vérifié (`flutter doctor -v`, 09/12/2026)** :
   - Flutter 3.50.1 / Dart 3.14.0 (OK)
   - Web / Chrome / Edge : disponibles (OK — Phase 3 validée manuellement dans Chrome)
-  - Android toolchain : `cmdline-tools` manquant (Android SDK non complet, non installé selon consigne)
-  - Windows desktop : Visual Studio (C++) manquant (non installé selon consigne)
+  - Android toolchain : Android SDK 36.0.0 détecté (`C:\Users\Masters\AppData\Local\Android\sdk`, installé par le propriétaire via Android Studio) mais composant `cmdline-tools` manquant et statut de licences inconnu selon le doctor ; dossier `cmdline-tools` absent du SDK (vérifié). **Build APK debug réussi le 09/12/2026** (`app-debug.apk`, 176,6 Mo) : Gradle a installé automatiquement NDK 28.2.13676358, CMake 3.22.1 et les plateformes Android 34/35/36 ; avertissement KGP non bloquant sur `ble_peripheral` et `nsd_android`.
+  - Windows desktop : Visual Studio (C++) manquant — **laissé tomber pour l'instant sur décision du propriétaire (09/12/2026)**, aucun téléchargement.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI)
 
 ## Valeurs provisoires appliquées (Annexe A, en attente d'arbitrage)
@@ -106,18 +106,18 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ---
 
 ## Tests en échec / Blocages
-- **1 test en échec préexistant (bot WIP, hors périmètre)** : `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » échoue (texte « Passation » introuvable, ligne 93), en lien avec les modifications bot non commitées présentes dans l'arbre de travail. Non corrigé conformément à l'arbitrage du propriétaire (option c : bot laissé en WIP). Tous les autres tests sont verts : 69 tests passés (engine 10, dict 25, net 6, server 5, app 23) sur la suite complète relancée après les tâches a et b.
+- **Aucun test en échec (09/12/2026, passe finale)** : suite complète 100% verte — 69 tests passés (engine 10, dict 25, net 6, server 5, app 23) et 1 skip explicite. Le test bot `bot_flow_test.dart` « Contre le bot: parcours complet, niveau 3 » est mis en `skip: true` avec le commentaire `// WIP bot v1.4, hors périmètre` (sur décision du propriétaire en clôture de session) ; le code bot reste WIP non commité dans l'arbre de travail, hors périmètre (option c).
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut échouer en suite complète parallèle sur machine chargée (4 s mesurés) alors qu'il passe isolément ; sans lien avec la régénération du dictionnaire (taille inchangée, 347,7 Ko).
 - **Déplacement libre des lettres non implémenté** : la section 3.2 du cahier v1.4 prévoit le glisser-déposer des tuiles pendant la recherche, mais l'application ne contient aucun geste de déplacement (vérifié par recherche dans `apps/gilous_app/lib`). Non documenté comme fonctionnalité dans le README. À arbitrer avec le périmètre v1.4, hors des tâches a/b/d.
 - **Blocages environnement** :
-  - Android : `cmdline-tools` manquant (`flutter doctor`, non installé selon consigne). Compilation APK/AAB impossible sur ce poste.
-  - Windows desktop : Visual Studio (C++) manquant (`flutter doctor`, non installé selon consigne). Compilation EXE Windows impossible sur ce poste.
+  - Android : build APK debug **réussi** le 09/12/2026 (`app-debug.apk`, 176,6 Mo) malgré `cmdline-tools` manquant et licences au statut inconnu selon `flutter doctor -v` ; Gradle a installé automatiquement NDK 28.2, CMake 3.22.1 et les plateformes 34/35/36. Reste à faire par le propriétaire si besoin : installer « Android SDK Command-line Tools » via Android Studio pour un doctor 100% vert, et tester l'APK sur appareil réel. Build release/AAB non tenté.
+  - Windows desktop : Visual Studio (C++) manquant — **abandonné pour l'instant sur décision du propriétaire (09/12/2026)**. Compilation EXE Windows non tentée sur ce poste.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI).
   - Bluetooth LE réel entre deux appareils physiques : **non vérifié** (impossible sans 2 appareils physiques).
   - Licence `flutter_blue_plus` 2.x : configurée en `License.nonprofit` (sans dépense) ; avant publication commerciale, acquérir la licence commerciale ou remplacer par un paquet BSD/MIT.
 
 ## Actions à faire par le propriétaire
 1. Arbitrer les points provisoires A1 à A9 de l'Annexe A quand vous le souhaitez (sans urgence, le développement continue avec les valeurs provisoires).
-2. Pour compiler Android / Windows localement : installer Android SDK (`cmdline-tools`) et/ou Visual Studio (« Développement Desktop en C++ »).
+2. Android : le build APK debug passe déjà (09/12/2026) ; pour un `flutter doctor` 100% vert, installer « Android SDK Command-line Tools » via Android Studio (SDK Manager) et accepter les licences, puis tester l'APK sur un téléphone réel. Windows : abandonné pour l'instant sur votre décision (09/12/2026) ; à reprendre seulement si vous installez Visual Studio (« Développement Desktop en C++ »).
 3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
 
