@@ -106,20 +106,29 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   - **Déplacement libre des lettres (Section 3.2, 5, 12 — livré le 09/12/2026)** : glisser-déposer souris & tactile dans `TactileWordSearchView` (`match_views.dart` — réordonner la rangée, glisser à la position voulue dans le mot, réordonner le mot, remettre dans la rangée, appui simple conservé, tuile unique sans perte ni duplication) ; couvert par `apps/gilous_app/test/tile_drag_drop_test.dart`.
   - **Mode contre le bot (Section 8 bis, A11 — terminé et validé le 09/12/2026)** : 5 niveaux de difficulté via `BotController` (`bot_controller.dart`) + `FrenchDictionary.pickBotWord()`, garde anti-anticipation sur tirage/passation dans `app_state.dart`, et parcours complet bout en bout activé sans `skip` (`bot_flow_test.dart` + 13 tests `bot_controller_test.dart` + 9 tests `gilous_dict_test.dart`).
 
+  - **Optimisation APK & Build AAB Release Android (10/12/2026)** :
+    - R8 activé (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) et découpage `--split-per-abi` dans `apps/gilous_app/android/app/build.gradle.kts` : taille réduite de `176,6 Mo` (debug) à **`25,6 Mo`** (`app-arm64-v8a-release.apk`), **`21,8 Mo`** (`app-armeabi-v7a-release.apk`) et **`27,8 Mo`** (`app-x86_64-release.apk`).
+    - Configuration de signature via `key.properties` + keystore de test local `upload-keystore.jks` (tous deux exclus par `.gitignore`, avec repli `debug` sur CI).
+    - `app-release.aab` (`64,6 Mo`, soit ~61,6 MiB) généré par Gradle (`bundleRelease`), symboles natifs allégés (`libflutter.so` : 169,8 Mo -> 11,3 Mo) et signature vérifiée via `jarsigner -verify`. Note : la CLI `flutter build appbundle --release` sort en code 1 sur ce poste uniquement lors de son contrôle final faute de `cmdline-tools` installé.
+
 ---
 
 ## Tests en échec / Blocages
-- **Aucun test en échec ni skip (09/12/2026)** : suite complète 100% verte — **71 tests passés** (engine 10, dict 25, net 6, server 5, app 25), 0 skip, 0 échec.
+- **Aucun test en échec ni skip (10/12/2026)** : suite complète 100% verte après les modifications Android/release — **71 tests passés** (engine 10, dict 25, net 6, server 5, app 25), 0 skip, 0 échec.
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut varier sous forte charge parallèle ; passe dans la suite complète actuelle.
 - **Blocages environnement** :
-  - Android : build APK debug **réussi** le 09/12/2026 (`app-debug.apk`, 176,6 Mo) malgré `cmdline-tools` manquant et licences au statut inconnu selon `flutter doctor -v` ; Gradle a installé automatiquement NDK 28.2, CMake 3.22.1 et les plateformes 34/35/36. Reste à faire par le propriétaire si besoin : installer « Android SDK Command-line Tools » via Android Studio pour un doctor 100% vert, et tester l'APK sur appareil réel. Build release/AAB non tenté.
+  - Android : APK release par ABI (`25,6 Mo` arm64 / `21,8 Mo` armv7) et AAB release (`64,6 Mo`, signé par keystore de test local) générés et vérifiés par `jarsigner`. Seul le contrôle post-build de `flutter build appbundle` échoue faute de `cmdline-tools` (test sur téléphone réel restant à faire par le propriétaire).
   - Windows desktop : Visual Studio (C++) manquant — **abandonné pour l'instant sur décision du propriétaire (09/12/2026)**. Compilation EXE Windows non tentée sur ce poste.
   - iOS / macOS : impossible sur machine Windows (nécessite macOS / CI).
   - Bluetooth LE réel entre deux appareils physiques : **non vérifié** (impossible sans 2 appareils physiques).
   - Licence `flutter_blue_plus` 2.x : configurée en `License.nonprofit` (sans dépense) ; avant publication commerciale, acquérir la licence commerciale ou remplacer par un paquet BSD/MIT.
 
-## Actions à faire par le propriétaire
-1. Règles A1 à A11 validées définitivement pour la v1.0 ; aucune règle en attente.
-2. Android : le build APK debug passe déjà (09/12/2026) ; pour un `flutter doctor` 100% vert, installer « Android SDK Command-line Tools » via Android Studio (SDK Manager) et accepter les licences, puis tester l'APK sur un téléphone réel. Windows : abandonné pour l'instant sur votre décision (09/12/2026) ; à reprendre seulement si vous installez Visual Studio (« Développement Desktop en C++ »).
-3. Pour tester Bluetooth LE réel, mDNS réel et iOS/macOS : prévoir 2 téléphones physiques et un Mac (ou CI macOS pour IPA) lors des lots C/D.
+## Actions pour le propriétaire
+1. **Tester l'APK sur téléphone Android réel** : installer `apps/gilous_app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (ou `armeabi-v7a` sur ancien mobile 32 bits) via USB (`adb install ...`) ou copie directe.
+2. **Tester les modes radio/LAN sur 2 appareils physiques** : valider une partie complète en **Bluetooth LE** (Android/iOS) et la découverte **mDNS / invité web Wi-Fi local** entre 2 appareils réels.
+3. **Préparer la publication Android (Play Store)** :
+   - Remplacer le keystore de test local dans `apps/gilous_app/android/key.properties` par votre keystore de production (et conserver la clé hors Git).
+   - Optionnel : installer « Android SDK Command-line Tools » via Android Studio et accepter les licences (`flutter doctor --android-licenses`) pour lever le dernier avertissement de `flutter build appbundle` et obtenir un `flutter doctor` 100% vert.
+4. **Compiler pour iOS / macOS (et Windows)** : exécuter les builds iOS (`.ipa` signé) et macOS sur un Mac avec Xcode ou via `.github/workflows/ci.yml` ; Windows `.exe` reste en suspens tant que Visual Studio (C++) n'est pas installé.
+5. **Publication commerciale & serveur** : remplacer ou licencier `flutter_blue_plus` (`License.nonprofit` actuellement) avant diffusion payante, et déployer `gilous_server` derrière TLS (`wss://`).
 
