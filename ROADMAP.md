@@ -110,11 +110,16 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
     - R8 activé (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-rules.pro`) et découpage `--split-per-abi` dans `apps/gilous_app/android/app/build.gradle.kts` : taille réduite de `176,6 Mo` (debug) à **`25,6 Mo`** (`app-arm64-v8a-release.apk`), **`21,8 Mo`** (`app-armeabi-v7a-release.apk`) et **`27,8 Mo`** (`app-x86_64-release.apk`).
     - Configuration de signature via `key.properties` + keystore de test local `upload-keystore.jks` (tous deux exclus par `.gitignore`, avec repli `debug` sur CI).
     - `app-release.aab` (`64,6 Mo`, soit ~61,6 MiB) généré par Gradle (`bundleRelease`), symboles natifs allégés (`libflutter.so` : 169,8 Mo -> 11,3 Mo) et signature vérifiée via `jarsigner -verify`. Note : la CLI `flutter build appbundle --release` sort en code 1 sur ce poste uniquement lors de son contrôle final faute de `cmdline-tools` installé.
+  - **Règles du jeu & Aide à la connexion (Mission 5, livré le 10/12/2026)** :
+    - Nouvel écran défilant `RulesScreen` (`rules_screen.dart`) accessible depuis l'accueil (`btn_rules`), détaillant les règles officielles (constitution 9 lettres, 20 s / 3 min, scores +18 / pénalité -3, 5 meilleurs mots, départage et déconnexion).
+    - Encarts d'aide + modale `(?)` sur `SetupMatchScreen` (Créer & Rejoindre) expliquant la connexion **Wi-Fi local** (même réseau, QR code, autorisation réseau local iOS, limite navigateur hôte) et **Bluetooth LE** (détection, liste des hôtes, compatibilité Chrome/Edge invité vs Safari/iOS Web).
+    - Couvert par `apps/gilous_app/test/rules_and_help_test.dart` (2 nouveaux tests) + stabilisation départage de `bot_flow_test.dart`.
+    - APK release `--split-per-abi` regénérés avec ces écrans : **`app-arm64-v8a-release.apk`** (`25,6 Mo`), **`app-armeabi-v7a-release.apk`** (`21,8 Mo`), **`app-x86_64-release.apk`** (`27,8 Mo`).
 
 ---
 
 ## Tests en échec / Blocages
-- **Aucun test en échec ni skip (10/12/2026)** : suite complète 100% verte après les modifications Android/release — **71 tests passés** (engine 10, dict 25, net 6, server 5, app 25), 0 skip, 0 échec.
+- **Aucun test en échec ni skip (10/12/2026)** : suite complète 100% verte après Mission 5 — **73 tests passés** (engine 10, dict 25, net 6, server 5, app 27), 0 skip, 0 échec.
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut varier sous forte charge parallèle ; passe dans la suite complète actuelle.
 - **Blocages environnement** :
   - Android : APK release par ABI (`25,6 Mo` arm64 / `21,8 Mo` armv7) et AAB release (`64,6 Mo`, signé par keystore de test local) générés et vérifiés par `jarsigner`. Seul le contrôle post-build de `flutter build appbundle` échoue faute de `cmdline-tools` (test sur téléphone réel restant à faire par le propriétaire).
