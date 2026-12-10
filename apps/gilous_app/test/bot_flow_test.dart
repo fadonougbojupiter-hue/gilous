@@ -136,6 +136,13 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_next_round')));
     await tester.pumpAndSettle();
 
+    // Si egalite (ex. 1 pt chacun), resoudre le departage avant les resultats.
+    if (find.text('Valider le départage').evaluate().isNotEmpty) {
+      await tester.enterText(find.byType(TextField), 'MAISON');
+      await tester.tap(find.text('Valider le départage'));
+      await tester.pumpAndSettle();
+    }
+
     // Resultat final (1 manche) puis retour a l'accueil.
     expect(find.byKey(const Key('btn_back_home')), findsOneWidget);
     await tester.tap(find.byKey(const Key('btn_back_home')));

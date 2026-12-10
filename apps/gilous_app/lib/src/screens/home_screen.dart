@@ -7,6 +7,7 @@ import '../widgets/responsive_scaffold.dart';
 import 'game_flow_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
+import 'rules_screen.dart';
 import 'settings_screen.dart';
 import 'setup_match_screen.dart';
 
@@ -240,6 +241,27 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('btn_rules'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: GilousColors.lemonAccent,
+                side: BorderSide(
+                  color: GilousColors.lemonAccent.withValues(alpha: 0.45),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RulesScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.menu_book_rounded),
+              label: const Text('Règles du jeu'),
+            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),

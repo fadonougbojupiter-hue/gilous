@@ -97,6 +97,14 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
         title: Text(
           widget.initialJoinTab ? 'Rejoindre une partie' : 'Nouvelle partie',
         ),
+        actions: <Widget>[
+          IconButton(
+            key: const Key('btn_connection_help'),
+            tooltip: 'Aide à la connexion',
+            icon: const Icon(Icons.help_outline_rounded),
+            onPressed: () => _showConnectionHelpDialog(context),
+          ),
+        ],
       ),
       body: ResponsiveBody(
         child: SingleChildScrollView(
@@ -213,7 +221,24 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                IconButton(
+                  key: const Key('btn_help_ble'),
+                  tooltip: 'Aide Bluetooth',
+                  icon: const Icon(
+                    Icons.help_outline_rounded,
+                    color: GilousColors.lemonAccent,
+                    size: 20,
+                  ),
+                  onPressed: () => _showConnectionHelpDialog(context),
+                ),
               ],
+            ),
+            const SizedBox(height: 6),
+            const _ConnectionHelpBanner(
+              text:
+                  'Activez le Bluetooth sur les deux appareils et autorisez la détection. L\'hôte crée la partie, l\'invité cherche l\'appareil dans la liste.',
+              limitation:
+                  'Limitations : un navigateur (Chrome/Edge uniquement) peut seulement rejoindre ; Safari/iOS Web doivent utiliser Wi-Fi local ou Internet.',
             ),
             const SizedBox(height: 8),
             if (!check.supported) ...<Widget>[
@@ -397,7 +422,24 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                IconButton(
+                  key: const Key('btn_help_wifi_host'),
+                  tooltip: 'Aide Wi-Fi local',
+                  icon: const Icon(
+                    Icons.help_outline_rounded,
+                    color: GilousColors.lemonAccent,
+                    size: 20,
+                  ),
+                  onPressed: () => _showConnectionHelpDialog(context),
+                ),
               ],
+            ),
+            const SizedBox(height: 6),
+            const _ConnectionHelpBanner(
+              text:
+                  'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
+              limitation:
+                  'Sur iOS, le réseau local nécessite une autorisation système. Un navigateur web ne peut pas héberger.',
             ),
             const SizedBox(height: 8),
             if (!wifiBridge.canHost) ...<Widget>[
@@ -471,15 +513,39 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              isWifiJoin
-                  ? 'Rejoindre une partie Wi-Fi locale'
-                  : (widget.initialJoinTab
-                      ? 'Rejoindre une salle Internet'
-                      : 'Créer une salle Internet'),
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    isWifiJoin
+                        ? 'Rejoindre une partie Wi-Fi locale'
+                        : (widget.initialJoinTab
+                            ? 'Rejoindre une salle Internet'
+                            : 'Créer une salle Internet'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (isWifiJoin)
+                  IconButton(
+                    key: const Key('btn_help_wifi_join'),
+                    tooltip: 'Aide Wi-Fi local',
+                    icon: const Icon(
+                      Icons.help_outline_rounded,
+                      color: GilousColors.lemonAccent,
+                      size: 20,
+                    ),
+                    onPressed: () => _showConnectionHelpDialog(context),
+                  ),
+              ],
             ),
             if (isWifiJoin) ...<Widget>[
+              const SizedBox(height: 6),
+              const _ConnectionHelpBanner(
+                text:
+                    'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
+                limitation:
+                    'Sur iOS, le réseau local nécessite d\'accepter l\'autorisation « Réseau local ». Vous pouvez aussi sélectionner la partie détectée ci-dessous.',
+              ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 key: const Key('btn_scan_qr'),
@@ -866,6 +932,124 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
           onSelected: (_) => setState(() => _selectedRounds = count),
         );
       }).toList(),
+    );
+  }
+
+  void _showConnectionHelpDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: GilousColors.indigoCard,
+        title: const Row(
+          children: <Widget>[
+            Icon(Icons.help_outline_rounded, color: GilousColors.lemonAccent),
+            SizedBox(width: 8),
+            Expanded(child: Text('Aide à la connexion')),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Wi-Fi local (sans Internet)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: GilousColors.lemonAccent,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                '• Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne (ou sélectionne l\'hôte détecté).\n'
+                '• Limitations : sur iOS, le réseau local nécessite d\'accepter l\'autorisation « Réseau local ». Un navigateur web ne peut pas héberger mais peut rejoindre via l\'adresse locale.',
+                style: TextStyle(fontSize: 13, height: 1.4),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Bluetooth LE (sans Internet)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: GilousColors.lemonAccent,
+                ),
+              ),
+              SizedBox(height: 4),
+              Text(
+                '• Activez le Bluetooth sur les deux appareils et autorisez la détection. L\'hôte crée la partie, l\'invité cherche l\'appareil dans la liste.\n'
+                '• Limitations : un navigateur (Chrome/Edge uniquement) ne peut pas héberger ; Safari/iOS Web doivent passer par le Wi-Fi local ou Internet.',
+                style: TextStyle(fontSize: 13, height: 1.4),
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Compris'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionHelpBanner extends StatelessWidget {
+  const _ConnectionHelpBanner({
+    required this.text,
+    required this.limitation,
+  });
+
+  final String text;
+  final String limitation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: GilousColors.indigoSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: GilousColors.lemonAccent.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Padding(
+            padding: EdgeInsets.only(top: 2, right: 8),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: GilousColors.lemonAccent,
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: GilousColors.textLight,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  limitation,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    color: GilousColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
