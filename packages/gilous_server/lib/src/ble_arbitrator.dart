@@ -59,8 +59,15 @@ class BleLocalArbitrator {
       final beforePicks = engine.currentRound?.picks.length ?? 0;
       final beforeAttempt = engine.tiebreak?.attemptNumber ?? 0;
       final beforeStage = engine.tiebreak?.stage;
+      final beforeOutcome = engine.tiebreak?.outcome;
 
       engine.tick(_now().toUtc());
+
+      _notifyTiebreakTransitions(
+        beforeStatus: beforeStatus,
+        beforeTrialNumber: beforeAttempt,
+        beforeOutcome: beforeOutcome,
+      );
 
       final changed = beforeStatus != engine.status ||
           beforePhase != engine.currentRound?.phase ||
@@ -150,12 +157,40 @@ class BleLocalArbitrator {
 
       case MessageType.submit:
         final word = msg.payload['word'] as String? ?? '';
-        final res = engine.status == MatchStatus.tiebreak
+        final wasTiebreak = engine.status == MatchStatus.tiebreak;
+        final beforeStatus = engine.status;
+        final beforeTrialNumber = engine.tiebreak?.currentTrial?.number ?? 0;
+        final beforeOutcome = engine.tiebreak?.outcome;
+        final res = wasTiebreak
             ? engine.submitTiebreak(playerId, word, now)
             : engine.submitWord(playerId, word, now);
         if (!res.accepted) {
           await _sendError(playerId, res.message ?? 'Soumission refusée.');
           return;
+        }
+        if (wasTiebreak) {
+          final lastAttempt =
+              engine.tiebreak?.currentTrial?.attempts.lastOrNull;
+          await _sendTo(
+            playerId,
+            ProtocolMessage(
+              type: MessageType.tiebreak_attempt,
+              matchId: code,
+              seq: _seq++,
+              playerId: playerId,
+              payload: <String, dynamic>{
+                'playerId': playerId,
+                'accepted': true,
+                'valid': lastAttempt?.valid ?? false,
+                'message': res.message,
+              },
+            ),
+          );
+          await _notifyTiebreakTransitions(
+            beforeStatus: beforeStatus,
+            beforeTrialNumber: beforeTrialNumber,
+            beforeOutcome: beforeOutcome,
+          );
         }
         await _broadcastSnapshots();
 
@@ -163,8 +198,17 @@ class BleLocalArbitrator {
         if (engine.currentRound?.phase == RoundPhase.roundSummary) {
           _readyPlayers.add(playerId);
           if (_readyPlayers.contains('p1') && _readyPlayers.contains('p2')) {
+            final beforeStatus = engine.status;
+            final beforeTrialNumber =
+                engine.tiebreak?.currentTrial?.number ?? 0;
+            final beforeOutcome = engine.tiebreak?.outcome;
             _readyPlayers.clear();
             engine.advanceFromRoundSummary(now);
+            await _notifyTiebreakTransitions(
+              beforeStatus: beforeStatus,
+              beforeTrialNumber: beforeTrialNumber,
+              beforeOutcome: beforeOutcome,
+            );
             await _broadcastSnapshots();
           } else {
             await _broadcastEvent('player_ready', <String, dynamic>{
@@ -176,7 +220,66 @@ class BleLocalArbitrator {
       case MessageType.snapshot:
       case MessageType.event:
       case MessageType.error:
+      case MessageType.tiebreak_start:
+      case MessageType.tiebreak_attempt:
+      case MessageType.tiebreak_result:
         return;
+    }
+  }
+
+  String? _winningWord(TiebreakState tb) {
+    final trial = tb.currentTrial;
+    if (trial == null) return null;
+    for (final a in trial.attempts.reversed) {
+      if (a.valid) return a.normalizedWord;
+    }
+    return null;
+  }
+
+  Future<void> _broadcastTiebreak(
+    MessageType type,
+    Map<String, dynamic> payload,
+  ) async {
+    final msg = ProtocolMessage(
+      type: type,
+      matchId: code,
+      seq: _seq++,
+      payload: payload,
+    );
+    if (_hostJoined) await _sendTo('p1', msg);
+    if (_guestJoined) await _sendTo('p2', msg);
+  }
+
+  /// Notifications departage v2 (§2 bis) : nouvelle epreuve ->
+  /// `tiebreak_start` ; resolution (victoire ou interruption) ->
+  /// `tiebreak_result`.
+  Future<void> _notifyTiebreakTransitions({
+    required MatchStatus beforeStatus,
+    required int beforeTrialNumber,
+    required TiebreakOutcome? beforeOutcome,
+  }) async {
+    final tb = engine.tiebreak;
+    if (tb == null) return;
+    final trial = tb.currentTrial;
+    if (engine.status == MatchStatus.tiebreak &&
+        trial != null &&
+        (beforeStatus != MatchStatus.tiebreak ||
+            trial.number != beforeTrialNumber)) {
+      await _broadcastTiebreak(MessageType.tiebreak_start, <String, dynamic>{
+        'trialNumber': trial.number,
+        'letters': trial.letters,
+        'startedAt': trial.startedAt.toUtc().toIso8601String(),
+        'durationMs': engine.rules.tiebreakTrialDuration.inMilliseconds,
+      });
+    }
+    if (tb.outcome != null && beforeOutcome == null) {
+      final winningWord = _winningWord(tb);
+      await _broadcastTiebreak(MessageType.tiebreak_result, <String, dynamic>{
+        'winnerId': tb.winnerId,
+        'outcome': tb.outcome!.name,
+        'trialNumber': trial?.number,
+        if (winningWord != null) 'winningWord': winningWord,
+      });
     }
   }
 

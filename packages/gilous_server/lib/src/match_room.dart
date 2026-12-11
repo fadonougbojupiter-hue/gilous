@@ -187,8 +187,12 @@ class MatchRoom {
 
       case MessageType.submit:
         final word = msg.payload['word'] as String? ?? '';
+        final wasTiebreak = engine.status == MatchStatus.tiebreak;
+        final beforeStatus = engine.status;
+        final beforeTrialNumber = engine.tiebreak?.currentTrial?.number ?? 0;
+        final beforeOutcome = engine.tiebreak?.outcome;
         final EngineResult res;
-        if (engine.status == MatchStatus.tiebreak) {
+        if (wasTiebreak) {
           res = engine.submitTiebreak(playerId, word, now);
         } else {
           res = engine.submitWord(playerId, word, now);
@@ -196,6 +200,32 @@ class MatchRoom {
         if (!res.accepted) {
           _sendError(playerId, res.message ?? 'Soumission refusee.');
           return;
+        }
+        if (wasTiebreak) {
+          // Verdict de la tentative au seul soumetteur (§2 bis) : le mot
+          // adverse n'est jamais diffuse pendant l'epreuve en cours.
+          final lastAttempt =
+              engine.tiebreak?.currentTrial?.attempts.lastOrNull;
+          _sendTo(
+            playerId,
+            ProtocolMessage(
+              type: MessageType.tiebreak_attempt,
+              matchId: code,
+              seq: nextSeq,
+              playerId: playerId,
+              payload: <String, dynamic>{
+                'playerId': playerId,
+                'accepted': true,
+                'valid': lastAttempt?.valid ?? false,
+                'message': res.message,
+              },
+            ),
+          );
+          _notifyTiebreakTransitions(
+            beforeStatus: beforeStatus,
+            beforeTrialNumber: beforeTrialNumber,
+            beforeOutcome: beforeOutcome,
+          );
         }
         broadcastSnapshots();
         return;
@@ -205,10 +235,19 @@ class MatchRoom {
           final peer = _peers[playerId];
           if (peer != null) peer.ready = true;
           if (_peers.values.every((p) => p.ready)) {
+            final beforeStatus = engine.status;
+            final beforeTrialNumber =
+                engine.tiebreak?.currentTrial?.number ?? 0;
+            final beforeOutcome = engine.tiebreak?.outcome;
             for (final p in _peers.values) {
               p.ready = false;
             }
             engine.advanceFromRoundSummary(now);
+            _notifyTiebreakTransitions(
+              beforeStatus: beforeStatus,
+              beforeTrialNumber: beforeTrialNumber,
+              beforeOutcome: beforeOutcome,
+            );
             broadcastSnapshots();
           } else {
             _broadcastEvent('player_ready', <String, dynamic>{'playerId': playerId});
@@ -220,6 +259,9 @@ class MatchRoom {
       case MessageType.snapshot:
       case MessageType.event:
       case MessageType.error:
+      case MessageType.tiebreak_start:
+      case MessageType.tiebreak_attempt:
+      case MessageType.tiebreak_result:
         return;
     }
   }
@@ -231,8 +273,15 @@ class MatchRoom {
     final beforePicks = engine.currentRound?.picks.length ?? 0;
     final beforeAttempt = engine.tiebreak?.attemptNumber ?? 0;
     final beforeStage = engine.tiebreak?.stage;
+    final beforeOutcome = engine.tiebreak?.outcome;
 
     engine.tick(now);
+
+    _notifyTiebreakTransitions(
+      beforeStatus: beforeStatus,
+      beforeTrialNumber: beforeAttempt,
+      beforeOutcome: beforeOutcome,
+    );
 
     final changed = beforeStatus != engine.status ||
         beforePhase != engine.currentRound?.phase ||
@@ -271,6 +320,66 @@ class MatchRoom {
   void broadcastSnapshots() {
     for (final pid in _peers.keys) {
       sendSnapshotTo(pid);
+    }
+  }
+
+  String? _winningWord(TiebreakState tb) {
+    final trial = tb.currentTrial;
+    if (trial == null) return null;
+    for (final a in trial.attempts.reversed) {
+      if (a.valid) return a.normalizedWord;
+    }
+    return null;
+  }
+
+  void _broadcastTiebreak(
+    MessageType type,
+    Map<String, dynamic> payload,
+  ) {
+    for (final pid in _peers.keys) {
+      _sendTo(
+        pid,
+        ProtocolMessage(
+          type: type,
+          matchId: code,
+          seq: nextSeq,
+          payload: payload,
+        ),
+      );
+    }
+  }
+
+  /// Notifications departage v2 (§2 bis) : nouvelle epreuve ->
+  /// `tiebreak_start` ; resolution (victoire ou interruption) ->
+  /// `tiebreak_result`. Appele apres chaque operation pouvant changer
+  /// l'etat du departage (soumission, ready, tick).
+  void _notifyTiebreakTransitions({
+    required MatchStatus beforeStatus,
+    required int beforeTrialNumber,
+    required TiebreakOutcome? beforeOutcome,
+  }) {
+    final tb = engine.tiebreak;
+    if (tb == null) return;
+    final trial = tb.currentTrial;
+    if (engine.status == MatchStatus.tiebreak &&
+        trial != null &&
+        (beforeStatus != MatchStatus.tiebreak ||
+            trial.number != beforeTrialNumber)) {
+      _broadcastTiebreak(MessageType.tiebreak_start, <String, dynamic>{
+        'trialNumber': trial.number,
+        'letters': trial.letters,
+        'startedAt': trial.startedAt.toUtc().toIso8601String(),
+        'durationMs': engine.rules.tiebreakTrialDuration.inMilliseconds,
+      });
+    }
+    if (tb.outcome != null && beforeOutcome == null) {
+      final winningWord = _winningWord(tb);
+      _broadcastTiebreak(MessageType.tiebreak_result, <String, dynamic>{
+        'winnerId': tb.winnerId,
+        'outcome': tb.outcome!.name,
+        'trialNumber': trial?.number,
+        if (winningWord != null) 'winningWord': winningWord,
+      });
     }
   }
 

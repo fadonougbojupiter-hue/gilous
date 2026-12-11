@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 
 /// Types de messages du protocole (Section 10).
+/// Departage v2 (CdC §2/§2 bis, Phase 13) : `tiebreak_start` annonce chaque
+/// epreuve, `tiebreak_attempt` donne le verdict d'une tentative au seul
+/// soumetteur, `tiebreak_result` clot le departage pour les deux joueurs.
 enum MessageType {
   join,
   ready,
@@ -12,6 +15,9 @@ enum MessageType {
   event,
   ping,
   error,
+  tiebreak_start,
+  tiebreak_attempt,
+  tiebreak_result,
 }
 
 /// Message JSON standard echange sur les 3 transports (Internet, Wi-Fi, BLE).

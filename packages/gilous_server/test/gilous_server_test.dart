@@ -506,5 +506,167 @@ void main() {
       expect(c.lastSnapshot!.mode, MatchMode.wifiLocal);
       expect(c.lastSnapshot!.matchId, code);
     });
+
+    test(
+        'departage v2 : tiebreak_start / attempt / result bout en bout (§2 bis)',
+        () async {
+      // Dictionnaire riche en mots de 3 lettres : le garde-fou de tirage
+      // (>= 5 mots valides, A13) est satisfait en quelques tirages.
+      const alphabetTest = ['A', 'E', 'I', 'L', 'O', 'S', 'T'];
+      final mots = <String>{
+        'CHAT',
+        'CHATS',
+        for (final a in alphabetTest)
+          for (final b in alphabetTest)
+            for (final c in alphabetTest) '$a$b$c',
+      };
+      final tbDict = FrenchDictionary.fromData(
+        wordsWithDisplay: {for (final w in mots) w: w.toLowerCase()},
+        tiebreakWords: const <String>[],
+      );
+      final tbServer = GilousServer(
+        dictionary: tbDict,
+        tickInterval: const Duration(milliseconds: 100),
+      );
+      final tbPort =
+          await tbServer.start(address: InternetAddress.loopbackIPv4, port: 0);
+      addTearDown(tbServer.stop);
+      final wsUri = Uri.parse('ws://127.0.0.1:$tbPort/ws');
+
+      final c1 = _TestClient(WsGameTransport(wsUri));
+      final c2 = _TestClient(WsGameTransport(wsUri));
+      addTearDown(c1.dispose);
+      addTearDown(c2.dispose);
+      await c1.transport.connect();
+      await c2.transport.connect();
+
+      await c1.send(
+        MessageType.join,
+        payload: const <String, dynamic>{
+          'action': 'create',
+          'pseudo': 'Alice',
+          'avatarId': 2,
+          'totalRounds': 1,
+        },
+      );
+      await c1.waitUntil(() => c1.lastSnapshot != null);
+      final roomCode = c1.lastSnapshot!.matchId;
+      await c2.send(
+        MessageType.join,
+        matchId: roomCode,
+        payload: const <String, dynamic>{
+          'pseudo': 'Bob',
+          'avatarId': 5,
+        },
+      );
+      await c1.waitUntil(() => c1.lastSnapshot?.status == MatchStatus.playing);
+      await c2.waitUntil(() => c2.lastSnapshot?.status == MatchStatus.playing);
+
+      const letters = <String>['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'];
+      _TestClient clientById(String pid) => c1.playerId == pid ? c1 : c2;
+      for (var i = 0; i < letters.length; i++) {
+        final round = c1.lastSnapshot!.currentRound!;
+        final announcer = clientById(round.currentAnnouncerId!);
+        final chooser = clientById(round.currentChooserId!);
+        final letter = letters[i];
+        final cat = RulesConfig.isVowel(letter)
+            ? LetterCategory.vowel
+            : LetterCategory.consonant;
+        await announcer.send(
+          MessageType.announce,
+          matchId: roomCode,
+          payload: <String, dynamic>{'category': cat.name},
+        );
+        await chooser.waitUntil(
+          () => chooser.lastSnapshot?.currentRound?.phase == RoundPhase.picking,
+        );
+        await chooser.send(
+          MessageType.pick,
+          matchId: roomCode,
+          payload: <String, dynamic>{'letter': letter},
+        );
+        await c1.waitUntil(
+          () => (c1.lastSnapshot?.currentRound?.picks.length ?? 0) == i + 1,
+        );
+        await c2.waitUntil(
+          () => (c2.lastSnapshot?.currentRound?.picks.length ?? 0) == i + 1,
+        );
+      }
+
+      // Egalite 4-4 : les deux soumettent CHAT.
+      await c1.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: const <String, dynamic>{'word': 'CHAT'},
+      );
+      await c2.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: const <String, dynamic>{'word': 'CHAT'},
+      );
+      await c1.waitUntil(
+        () => c1.lastSnapshot?.currentRound?.phase == RoundPhase.roundSummary,
+      );
+
+      // Ready des deux -> departage v2 : tiebreak_start recu des deux cotes.
+      await c1.send(MessageType.ready, matchId: roomCode);
+      await c2.send(MessageType.ready, matchId: roomCode);
+      await c1.waitUntil(
+        () => c1.inbox.any((m) => m.type == MessageType.tiebreak_start),
+      );
+      await c2.waitUntil(
+        () => c2.inbox.any((m) => m.type == MessageType.tiebreak_start),
+      );
+      final startMsg =
+          c1.inbox.firstWhere((m) => m.type == MessageType.tiebreak_start);
+      expect(startMsg.payload['trialNumber'], 1);
+      expect((startMsg.payload['letters'] as List), hasLength(9));
+      await c1.waitUntil(
+        () => c1.lastSnapshot?.status == MatchStatus.tiebreak,
+      );
+
+      // Tentative invalide de c1 : verdict recu par c1 seul.
+      final c2AttemptsBefore =
+          c2.inbox.where((m) => m.type == MessageType.tiebreak_attempt).length;
+      await c1.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: const <String, dynamic>{'word': 'ZZZZZ'},
+      );
+      await c1.waitUntil(
+        () => c1.inbox.any((m) => m.type == MessageType.tiebreak_attempt),
+      );
+      final attemptMsg =
+          c1.inbox.firstWhere((m) => m.type == MessageType.tiebreak_attempt);
+      expect(attemptMsg.payload['valid'], isFalse);
+      expect(
+        c2.inbox.where((m) => m.type == MessageType.tiebreak_attempt).length,
+        c2AttemptsBefore,
+      );
+
+      // c2 trouve un mot valide parmi les lettres de l'epreuve.
+      final trialLetters = c2.lastSnapshot!.tiebreak!.currentTrial!.letters;
+      final winningWord = mots.firstWhere(
+        (w) => WordNormalizer.canFormWord(w, trialLetters),
+      );
+      await c2.send(
+        MessageType.submit,
+        matchId: roomCode,
+        payload: <String, dynamic>{'word': winningWord},
+      );
+      await c2.waitUntil(
+        () => c2.inbox.any((m) => m.type == MessageType.tiebreak_result),
+      );
+      final resultMsg =
+          c2.inbox.firstWhere((m) => m.type == MessageType.tiebreak_result);
+      expect(resultMsg.payload['winnerId'], c2.playerId);
+      expect(resultMsg.payload['outcome'], 'winner');
+      expect(resultMsg.payload['winningWord'], winningWord);
+
+      await c1.waitUntil(() => c1.lastSnapshot?.status == MatchStatus.finished);
+      await c2.waitUntil(() => c2.lastSnapshot?.status == MatchStatus.finished);
+      expect(c1.lastSnapshot!.winnerId, c2.playerId);
+      expect(c1.lastSnapshot!.isDraw, isFalse);
+    });
   });
 }
