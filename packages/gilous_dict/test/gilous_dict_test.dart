@@ -549,5 +549,24 @@ void main() {
       )!;
       expect(expert.points, best.first.points);
     });
+
+    test('countFormableWords compte les mots formables (garde-fou departage v2, A13)', () async {
+      final rawBytes =
+          await File('lib/assets/fr_words_1_9.txt.gz').readAsBytes();
+      final tbBytes =
+          await File('lib/assets/fr_tiebreak.txt.gz').readAsBytes();
+      final full = FrenchDictionary.fromGzipBytes(
+        rawBytes,
+        tiebreakGzipBytes: tbBytes,
+      );
+      full.warmUp();
+      final draw = <String>['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'];
+      final count3 = full.countFormableWords(draw, minLength: 3);
+      expect(count3, greaterThanOrEqualTo(5));
+      // Un seuil de longueur plus eleve ne peut pas compter plus de mots.
+      final count6 = full.countFormableWords(draw, minLength: 6);
+      expect(count6, lessThanOrEqualTo(count3));
+      expect(full.countFormableWords(const <String>[], minLength: 3), 0);
+    });
   });
 }

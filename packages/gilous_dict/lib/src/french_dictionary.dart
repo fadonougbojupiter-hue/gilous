@@ -279,6 +279,25 @@ class FrenchDictionary {
     return candidates;
   }
 
+  /// Nombre de mots distincts formables avec le multiensemble de lettres,
+  /// de longueur au moins [minLength]. Sert au garde-fou du tirage de
+  /// départage v2 (CdC §2 bis, A13 : au moins 5 mots valides).
+  int countFormableWords(List<String> letters, {int minLength = 3}) {
+    if (letters.isEmpty || minLength < 1) return 0;
+    _ensureSignatureIndex();
+    final byLen = _subsetSignaturesByLength(letters);
+    final counted = <String>{};
+    for (var len = minLength; len <= letters.length; len++) {
+      final sigs = byLen[len];
+      for (final sig in sigs) {
+        final words = _lookupSignature(sig);
+        if (words == null) continue;
+        counted.addAll(words);
+      }
+    }
+    return counted.length;
+  }
+
   BestWord _makeBestWord(
     String normWord, {
     required int nineLetterBonusPoints,
