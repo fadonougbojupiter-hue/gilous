@@ -6,9 +6,9 @@ import 'package:gilous_engine/gilous_engine.dart';
 typedef ScheduleLater = void Function() Function(
     Duration delay, void Function() callback);
 
-/// Pilote le second joueur contre le bot (Section 8 bis, A11).
-/// Le bot ne lit jamais le mot du joueur : son mot est calculé à partir
-/// des 9 lettres seulement, via gilous_dict. Résultat reproductible à graine.
+/// Pilote le second joueur contre le bot (Section 8 bis, C2, A11).
+/// Le bot calcule son mot en quelques millisecondes via l'index par signature
+/// et valide en silence dès le début de la recherche sans attente artificielle.
 class BotController {
   BotController({
     required this.dict,
@@ -40,16 +40,6 @@ class BotController {
   final void Function(String) submitTiebreak;
   final ScheduleLater scheduleLater;
 
-  static const Map<int, ({int min, int max})> _searchWindows = <int, ({
-    int min,
-    int max
-  })>{
-    1: (min: 120, max: 165),
-    2: (min: 110, max: 150),
-    3: (min: 90, max: 135),
-    4: (min: 60, max: 105),
-    5: (min: 40, max: 80),
-  };
   static const Map<int, int> _tiebreakDelaySeconds = <int, int>{
     1: 25,
     2: 20,
@@ -58,11 +48,11 @@ class BotController {
     5: 5,
   };
   static const Map<int, int> _tiebreakSuccessPercent = <int, int>{
-    1: 25,
+    1: 35,
     2: 50,
-    3: 75,
-    4: 90,
-    5: 100,
+    3: 70,
+    4: 85,
+    5: 95,
   };
   static const Map<int, int> _categoryErrorPercent = <int, int>{
     1: 15,
@@ -72,10 +62,58 @@ class BotController {
     5: 0,
   };
 
+  /// Fréquences indicatives des lettres en français (Section 8 bis).
+  static const Map<String, int> _vowelWeights = <String, int>{
+    'A': 8,
+    'E': 15,
+    'I': 8,
+    'O': 5,
+    'U': 6,
+    'Y': 1,
+  };
+  static const Map<String, int> _consonantWeights = <String, int>{
+    'B': 1,
+    'C': 3,
+    'D': 4,
+    'F': 1,
+    'G': 1,
+    'H': 1,
+    'J': 1,
+    'K': 1,
+    'L': 5,
+    'M': 3,
+    'N': 7,
+    'P': 3,
+    'Q': 1,
+    'R': 7,
+    'S': 8,
+    'T': 7,
+    'V': 2,
+    'W': 1,
+    'X': 1,
+    'Z': 1,
+  };
+
   void Function()? _pending;
   bool _cancelled = false;
   int _lastTiebreakAttempt = -1;
   int _lastSuddenDeathAttempt = -1;
+
+  Duration _letterDelay() => Duration(milliseconds: 400 + rng.nextInt(801));
+
+  String _weightedPick(List<String> pool, Map<String, int> weights) {
+    var total = 0;
+    for (final l in pool) {
+      total += weights[l] ?? 1;
+    }
+    var roll = rng.nextInt(total);
+    for (final l in pool) {
+      final w = weights[l] ?? 1;
+      if (roll < w) return l;
+      roll -= w;
+    }
+    return pool.last;
+  }
 
   /// Appelé par le propriétaire à chaque changement d'état de la partie.
   void onStateChanged() {
@@ -106,8 +144,7 @@ class BotController {
               : (rng.nextBool()
                   ? LetterCategory.vowel
                   : LetterCategory.consonant));
-      final delay = Duration(seconds: 1 + rng.nextInt(6));
-      _pending = scheduleLater(delay, () {
+      _pending = scheduleLater(_letterDelay(), () {
         if (_cancelled) return;
         _pending = null;
         announceCategory(category);
@@ -119,16 +156,13 @@ class BotController {
         _pending == null) {
       final category = round.currentCategory!;
       final wrong = rng.nextInt(100) < _categoryErrorPercent[level]!;
-      final pool = wrong
-          ? (category == LetterCategory.vowel
-              ? RulesConfig.consonantList
-              : RulesConfig.vowelList)
-          : (category == LetterCategory.vowel
-              ? RulesConfig.vowelList
-              : RulesConfig.consonantList);
-      final letter = pool[rng.nextInt(pool.length)];
-      final delay = Duration(seconds: 1 + rng.nextInt(6));
-      _pending = scheduleLater(delay, () {
+      final pickVowel =
+          wrong ? category != LetterCategory.vowel : category == LetterCategory.vowel;
+      final pool =
+          pickVowel ? RulesConfig.vowelList : RulesConfig.consonantList;
+      final weights = pickVowel ? _vowelWeights : _consonantWeights;
+      final letter = _weightedPick(pool, weights);
+      _pending = scheduleLater(_letterDelay(), () {
         if (_cancelled) return;
         _pending = null;
         pickLetter(letter);
@@ -139,37 +173,18 @@ class BotController {
   void _pumpSearch(RoundState round) {
     if (round.phase != RoundPhase.searching) return;
     if (round.submissionsByPlayer.containsKey(botId)) return;
-    final word = dict.pickBotWord(
-      letters: round.letters,
-      level: level,
-      rng: rng,
-      nineLetterBonusPoints: rules.nineLetterWordPoints,
-      pointsPerLetter: rules.pointsPerLetter,
-    )?.normalizedWord ??
+    // Calcul immédiat via l'index par signature (Section 8 bis, C2) et validation silencieuse.
+    final word = dict
+            .motPourNiveau(
+              letters: round.letters,
+              level: level,
+              rng: rng,
+              nineLetterBonusPoints: rules.nineLetterWordPoints,
+              pointsPerLetter: rules.pointsPerLetter,
+            )
+            ?.normalizedWord ??
         '';
-    if (round.submissionsByPlayer.containsKey(humanId)) {
-      // Le joueur a validé avant le moment prévu : le bot valide aussitôt.
-      _pending?.call();
-      _pending = null;
-      submitWord(word);
-      return;
-    }
-    // Le bot soumet au moment prévu dans sa fenêtre de niveau, si le joueur
-    // tarde à valider.
-    final window = _searchWindows[level]!;
-    final delaySec = window.min + rng.nextInt(window.max - window.min + 1);
-    final at = round.phaseStartedAt.add(Duration(seconds: delaySec));
-    final remaining = at.difference(now());
-    if (_pending != null) return;
-    if (remaining <= Duration.zero) {
-      submitWord(word);
-    } else {
-      _pending = scheduleLater(remaining, () {
-        if (_cancelled) return;
-        _pending = null;
-        submitWord(word);
-      });
-    }
+    submitWord(word);
   }
 
   void _pumpTiebreak(MatchSnapshot snap) {
@@ -195,26 +210,22 @@ class BotController {
     } else if (_lastSuddenDeathAttempt != tb.attemptNumber) {
       _lastSuddenDeathAttempt = tb.attemptNumber;
       final botSubmitted = tb.suddenDeathSubmissions.containsKey(botId);
-      final humanSubmitted = tb.suddenDeathSubmissions.containsKey(humanId);
-      if (!botSubmitted && humanSubmitted && _pending == null) {
-        final candidates = dict.findBestWords(
-          tb.scrambledLetters,
+      if (!botSubmitted && _pending == null) {
+        final best = dict.motPourNiveau(
+          letters: tb.scrambledLetters,
+          level: 5,
+          rng: rng,
           nineLetterBonusPoints: rules.nineLetterWordPoints,
           pointsPerLetter: rules.pointsPerLetter,
         );
-        final word = candidates.isNotEmpty ? candidates.first.normalizedWord : '';
-        _pending = scheduleLater(const Duration(seconds: 3), () {
-            if (_cancelled) return;
-            _pending = null;
-            submitWord(word);
-          });
-        }
+        final word = best?.normalizedWord ?? '';
+        submitWord(word);
+      }
     }
   }
 
   void _submitTiebreakGuess(TiebreakState tb) {
-    final success =
-        rng.nextInt(100) < _tiebreakSuccessPercent[level]!;
+    final success = rng.nextInt(100) < _tiebreakSuccessPercent[level]!;
     final guess = success
         ? (tb.targetWord ?? tb.scrambledLetters.join())
         : tb.scrambledLetters.join();

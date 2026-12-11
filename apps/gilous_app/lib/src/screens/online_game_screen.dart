@@ -161,10 +161,24 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                       ),
                       const SizedBox(height: 12),
                       SelectableText(
-                        'Adresse app : ${hostInfo.wsUri}',
+                        'IP : ${hostInfo.ipAddress} · Port : ${hostInfo.port}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
+                      if (hostInfo.alternativeIps.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          'Autres adresses : ${hostInfo.alternativeIps.join(', ')}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: GilousColors.textMuted,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       SelectableText(
                         'Invité navigateur : ${hostInfo.httpGuestUri}',

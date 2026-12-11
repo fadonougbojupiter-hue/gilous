@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Accueil : bouton Creer une partie actif.
-    expect(find.text('GILOUS'), findsOneWidget);
+    expect(find.text('Gilous'), findsOneWidget);
     await tester.tap(find.byKey(const Key('btn_create_match')));
     await tester.pumpAndSettle();
 

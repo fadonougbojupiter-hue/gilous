@@ -41,12 +41,27 @@ class _IoWifiBridge implements WifiLocalPlatformBridge {
       dictionary: dictionary,
       enableWebGuest: true,
     );
-    final port = await server.start(
-      address: InternetAddress.anyIPv4,
-      port: 0,
-    );
+    late int port;
+    try {
+      port = await server.start(
+        address: InternetAddress.anyIPv4,
+        port: 8765,
+      );
+    } on SocketException {
+      port = await server.start(
+        address: InternetAddress.anyIPv4,
+        port: 0,
+      );
+    }
+    final selection = await _selectLanIpv4();
+    final ip = selection.primaryIp;
+    if (ip == null) {
+      await server.stop();
+      throw StateError(
+        'Aucune adresse IPv4 Wi-Fi ou réseau local détectée. Activez le Wi-Fi ou le point d\'accès.',
+      );
+    }
     final code = server.createLocalHostRoom(totalRounds: totalRounds);
-    final ip = await _pickLanIpv4();
     _server = server;
 
     if (supportsMdns) {
@@ -69,28 +84,35 @@ class _IoWifiBridge implements WifiLocalPlatformBridge {
 
     return WifiHostInfo(
       wsUri: Uri.parse('ws://$ip:$port/ws'),
-      httpGuestUri: Uri.parse('http://$ip:$port/?join=$code'),
+      httpGuestUri: Uri.parse('http://$ip:$port/join?c=$code'),
       roomCode: code,
       ipAddress: ip,
       port: port,
+      alternativeIps: selection.alternativeIps,
     );
   }
 
-  Future<String> _pickLanIpv4() async {
+  Future<WifiIpSelectionResult> _selectLanIpv4() async {
     try {
       final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4,
         includeLoopback: false,
       );
+      final candidates = <NetworkInterfaceCandidate>[];
       for (final iface in interfaces) {
         for (final addr in iface.addresses) {
-          if (!addr.isLoopback && !addr.isLinkLocal) {
-            return addr.address;
-          }
+          candidates.add(
+            NetworkInterfaceCandidate(
+              interfaceName: iface.name,
+              address: addr.address,
+            ),
+          );
         }
       }
-    } catch (_) {}
-    return '127.0.0.1';
+      return WifiIpSelector.selectLanIpv4(candidates);
+    } catch (_) {
+      return const WifiIpSelectionResult(primaryIp: null);
+    }
   }
 
   @override

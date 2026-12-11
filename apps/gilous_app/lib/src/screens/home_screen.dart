@@ -88,7 +88,7 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ),
                     child: const Text(
-                      'A À Z',
+                      'A à Z',
                       style: TextStyle(
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w700,
@@ -100,7 +100,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'GILOUS',
+                    'Gilous',
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                           fontSize: 40,
                           letterSpacing: 4,

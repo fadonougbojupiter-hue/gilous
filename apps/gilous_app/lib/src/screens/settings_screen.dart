@@ -55,7 +55,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'A À Z GILOUS — version 1.0 (Lot B / Phase 3).\n'
+                      'A à Z Gilous — version 2.0.\n'
                       'Dictionnaire français dérivé du Wiktionnaire (export wiktextract), '
                       'publié sous licence Creative Commons Attribution – Partage dans les Mêmes Conditions (CC BY-SA).',
                       style: TextStyle(
@@ -67,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
                     TextButton(
                       onPressed: () => showLicensePage(
                         context: context,
-                        applicationName: 'A À Z GILOUS',
+                        applicationName: 'A à Z Gilous',
                       ),
                       child: const Text('Voir les licences logicielles'),
                     ),

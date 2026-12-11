@@ -3,9 +3,9 @@
 Source de vérité : [CAHIER_DES_CHARGES.md](file:///c:/gilous/CAHIER_DES_CHARGES.md) (règlement section 2 figé).
 
 ## État courant
-- **Lot actif** : Lot D (Phases 7, 8) — **Terminé**
-- **Phase en cours** : Phase 8 — Tests multiplateformes, correctifs, exécutables, documentation (**Terminée**)
-- **Dernière phase terminée** : Phase 8 (tag `phase-8`, correctif responsive `home_screen`, tests unitaires et widgets 100% verts, build Web réussi, README et ROADMAP à jour)
+- **Lot actif** : Lot E1 — Corrections critiques v2.0 (Phases 9 à 12)
+- **Phase en cours** : Phase 10 — Nom « A à Z Gilous » (5 plateformes) et APK universel
+- **Dernière phase terminée** : Phase 9 (Audit v2.0 complet et suite de référence **73/73** verte le 11/12/2026)
 - **Nouvelle fonctionnalité implémentée** : « 5 meilleurs mots de fin de manche » (Section 3.2, 4, 5, 9, 12, A10)
   - `gilous_dict` : `FrenchDictionary.findBestWords()` avec tri points décroissants puis alphabétique (A10), formes accentuées conservées.
   - `gilous_engine` : appel automatique en `_finalizeRound`, résultat inclus dans `RoundState.bestWords` et protocole JSON.
@@ -116,10 +116,23 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
     - Couvert par `apps/gilous_app/test/rules_and_help_test.dart` (2 nouveaux tests) + stabilisation départage de `bot_flow_test.dart`.
     - APK release `--split-per-abi` regénérés avec ces écrans : **`app-arm64-v8a-release.apk`** (`25,6 Mo`), **`app-armeabi-v7a-release.apk`** (`21,8 Mo`), **`app-x86_64-release.apk`** (`27,8 Mo`).
 
+### Lot E1 — Corrections critiques v2.0 (Phases 9 à 12)
+- [x] **Phase 9 : Audit du code existant (v1.4 -> v2.0, 11/12/2026)**
+  - **Tests de référence exécutés avant modification** : **73 passés, 0 skip, 0 échec** (`gilous_net` 6, `gilous_engine` 10, `gilous_dict` 25, `gilous_server` 5, `gilous_app` 27).
+  - **Phases 0–8 (existantes)** : faites et fonctionnelles (`shared_preferences`, dictionnaire gzippé embarqué 153 527 mots, WebSocket, Wi-Fi local, BLE, Bot, Règles, Glisser-déposer).
+  - **Phase 10 (C3/C4 à faire)** : noms plateformes encore en `gilous_app` / `Gilous App` (`AndroidManifest.xml`, `ios/Runner/Info.plist`, `macos/Runner`, `windows/runner`, `web/index.html`, `web/manifest.json`) et libellés `A À Z GILOUS` dans l'UI ; pas d'APK universel récent ni de `ANDROID_COMPATIBILITY.md`.
+  - **Phase 11 (C1 à corriger)** : `GilousServer` écoute déjà sur `InternetAddress.anyIPv4`, mais `_pickLanIpv4()` ne filtre ni interfaces VPN/virtuelles/Docker/mobile ni adresses non privées et retombe sur `'127.0.0.1'` ; `WifiHostInfo.qrPayload` génère `gilous://wifi?...` au lieu d'une URL web `http://<IPv4>:<port>/join?c=<CODE>` ; absence de champs manuels IP + Port avec validation anti-`localhost` côté invité.
+  - **Phase 12 (C2 à optimiser)** : `FrenchDictionary.pickBotWord()` parcourt tous les 153 527 mots à chaque manche (sans index par signature de lettres) ; `BotController` attend artificiellement `40–165 s` en recherche (`_searchWindows`) et `1–6 s` en constitution (au lieu de validation immédiate silencieuse + `400–1 200 ms` sur les lettres).
+  - **Lots suivants E2/V1/C/F (Phases 13–22, à faire ultérieurement)** : nouveau départage épreuves 3 min sans nul, dictionnaire tous mots valides + définitions, `gilous_progress` / Arena / thèmes / SQLite drift / audio 180 s / GitHub Pages `--no-web-resources-cdn`.
+  - **Hors ligne (C5)** : audit positif au lancement (aucune requête réseau au démarrage ni en modes hors ligne).
+- [ ] **Phase 10 : Nom « A à Z Gilous » et APK universel**
+- [ ] **Phase 11 : Wi-Fi local, sélection IPv4, QR code et saisie manuelle**
+- [ ] **Phase 12 : Bot rapide (index par signature, < 300 ms, sans attente artificielle)**
+
 ---
 
 ## Tests en échec / Blocages
-- **Aucun test en échec ni skip (10/12/2026)** : suite complète 100% verte après Mission 5 — **73 tests passés** (engine 10, dict 25, net 6, server 5, app 27), 0 skip, 0 échec.
+- **Aucun test en échec ni skip (11/12/2026)** : suite de référence 100% verte avant Lot E1 — **73 tests passés** (engine 10, dict 25, net 6, server 5, app 27), 0 skip, 0 échec.
 - **Test de performance sensible à la charge** : `responsive_and_perf_test.dart` (chargement du dictionnaire < 2 s) peut varier sous forte charge parallèle ; passe dans la suite complète actuelle.
 - **Blocages environnement** :
   - Android : APK release par ABI (`25,6 Mo` arm64 / `21,8 Mo` armv7) et AAB release (`64,6 Mo`, signé par keystore de test local) générés et vérifiés par `jarsigner`. Seul le contrôle post-build de `flutter build appbundle` échoue faute de `cmdline-tools` (test sur téléphone réel restant à faire par le propriétaire).

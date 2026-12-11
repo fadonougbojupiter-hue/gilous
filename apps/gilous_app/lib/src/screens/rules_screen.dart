@@ -114,7 +114,7 @@ class _RulesHeaderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'A À Z GILOUS — Règlement officiel',
+                    'A à Z Gilous — Règlement officiel',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: GilousColors.lemonAccent,
                         ),

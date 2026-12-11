@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Gilous App</string>
+	<string>A à Z Gilous</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>gilous_app</string>
+	<string>A à Z Gilous</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -50,17 +50,17 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>A À Z GILOUS utilise le réseau local pour découvrir et rejoindre une partie Wi-Fi à proximité.</string>
+	<string>A à Z Gilous utilise le réseau local pour découvrir et rejoindre une partie Wi-Fi à proximité.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_gilous._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>A À Z GILOUS utilise la caméra pour scanner le QR code d'une partie locale.</string>
+	<string>A à Z Gilous utilise la caméra pour scanner le QR code d'une partie locale.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>A À Z GILOUS utilise le Bluetooth LE pour jouer à deux sans Internet.</string>
+	<string>A à Z Gilous utilise le Bluetooth LE pour jouer à deux sans Internet.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>A À Z GILOUS annonce la partie en Bluetooth LE pour que votre adversaire se connecte.</string>
+	<string>A à Z Gilous annonce la partie en Bluetooth LE pour que votre adversaire se connecte.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

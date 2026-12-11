@@ -38,7 +38,7 @@ class GameFlowScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('A À Z GILOUS'),
+          title: const Text('A à Z Gilous'),
           leading: IconButton(
             icon: const Icon(Icons.close_rounded),
             onPressed: () {

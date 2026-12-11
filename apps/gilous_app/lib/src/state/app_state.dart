@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
@@ -127,16 +128,28 @@ final profileProvider =
   return ProfileNotifier(ref.read(localStorageProvider));
 });
 
-/// Charge le dictionnaire hors ligne embarque dans l'application (Section 9).
+FrenchDictionary _buildAndWarmDictionary(
+  ({Uint8List dictBytes, Uint8List tiebreakBytes}) raw,
+) {
+  final dict = FrenchDictionary.fromGzipBytes(
+    raw.dictBytes,
+    tiebreakGzipBytes: raw.tiebreakBytes,
+  );
+  dict.warmUp();
+  return dict;
+}
+
+/// Charge le dictionnaire hors ligne embarque dans l'application (Section 9)
+/// et pre-construit l'index par signature en isolat pour garder l'UI fluide.
 final dictionaryProvider = FutureProvider<FrenchDictionary>((ref) async {
   final dictData = await rootBundle
       .load('packages/gilous_dict/assets/fr_words_1_9.txt.gz');
   final tbData = await rootBundle
       .load('packages/gilous_dict/assets/fr_tiebreak.txt.gz');
-  return FrenchDictionary.fromGzipBytes(
-    dictData.buffer.asUint8List(),
-    tiebreakGzipBytes: tbData.buffer.asUint8List(),
-  );
+  return compute(_buildAndWarmDictionary, (
+    dictBytes: dictData.buffer.asUint8List(),
+    tiebreakBytes: tbData.buffer.asUint8List(),
+  ));
 });
 
 final savedActiveMatchProvider = StateProvider<MatchSnapshot?>((ref) => null);
@@ -220,6 +233,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   bool _recordedInHistory = false;
   String? _lastSavedPhaseKey;
   BotController? _bot;
+  bool _vsBot = false;
 
   void _playSound(GilousSound sound) {
     final enabled = _ref.read(settingsProvider).soundsEnabled;
@@ -238,6 +252,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _timer?.cancel();
     _bot?.dispose();
     _bot = null;
+    _vsBot = vsBot;
     _recordedInHistory = false;
     _lastSavedPhaseKey = null;
     _dict = dict;
@@ -277,7 +292,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         now: () => DateTime.now().toUtc(),
         announceCategory: announce,
         pickLetter: pickLetter,
-        submitWord: submitLocalWord,
+        submitWord: _submitBotWord,
         submitTiebreak: (guess) => submitScrambledTiebreak(p2.id, guess),
         scheduleLater: (delay, callback) {
           final t = Timer(delay, callback);
@@ -301,6 +316,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     required MatchSnapshot saved,
   }) {
     _timer?.cancel();
+    _bot?.dispose();
+    _bot = null;
+    _vsBot = false;
     _recordedInHistory = false;
     _lastSavedPhaseKey = null;
     _dict = dict;
@@ -444,7 +462,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       if (afterRound != null &&
           afterRound.phase == RoundPhase.searching &&
           prevPicks < 9) {
-        _enterSearchHandoff(afterSnap, now);
+        _enterSearchPhase(afterSnap, now);
         _pumpBot();
         return;
       }
@@ -458,6 +476,19 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         );
       _pumpBot();
     });
+  }
+
+  void _enterSearchPhase(MatchSnapshot snap, DateTime now) {
+    if (_vsBot) {
+      _searchPhaseStartOverride = now;
+      state = LocalMatchUiState(
+        snapshot: snap,
+        activeSearchPlayerId: snap.players.first.id,
+        now: now,
+      );
+      return;
+    }
+    _enterSearchHandoff(snap, now);
   }
 
   void _enterSearchHandoff(MatchSnapshot snap, DateTime now) {
@@ -507,7 +538,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
     if (snap.currentRound?.phase == RoundPhase.searching) {
-      _enterSearchHandoff(snap, now);
+      _enterSearchPhase(snap, now);
+      _pumpBot();
       return;
     }
     state = LocalMatchUiState(
@@ -630,6 +662,16 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _checkHistory(snap);
     if (snap.status == MatchStatus.tiebreak &&
         snap.tiebreak?.stage == TiebreakStage.suddenDeath) {
+      if (_vsBot) {
+        _searchPhaseStartOverride = now;
+        state = LocalMatchUiState(
+          snapshot: snap,
+          activeSearchPlayerId: snap.players.first.id,
+          now: now,
+        );
+        _pumpBot();
+        return;
+      }
       final first = snap.players.first;
       state = LocalMatchUiState(
         snapshot: snap,
@@ -643,6 +685,35 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     }
     state = LocalMatchUiState(snapshot: snap, now: now);
     _pumpBot();
+  }
+
+  void _submitBotWord(String rawWord) {
+    final engine = _engine;
+    final cur = state;
+    final bot = _bot;
+    if (engine == null || cur == null || bot == null) return;
+    final now = DateTime.now().toUtc();
+    if (engine.status == MatchStatus.tiebreak &&
+        engine.tiebreak?.stage == TiebreakStage.suddenDeath) {
+      engine.submitTiebreak(bot.botId, rawWord, now);
+    } else if (engine.currentRound?.phase == RoundPhase.searching) {
+      engine.submitWord(bot.botId, rawWord, now);
+    } else {
+      return;
+    }
+    final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
+    _checkHistory(snap);
+    final stillSearching = snap.status == MatchStatus.playing &&
+        snap.currentRound?.phase == RoundPhase.searching;
+    final stillSuddenDeath = snap.status == MatchStatus.tiebreak &&
+        snap.tiebreak?.stage == TiebreakStage.suddenDeath;
+    state = LocalMatchUiState(
+      snapshot: snap,
+      activeSearchPlayerId:
+          (stillSearching || stillSuddenDeath) ? cur.activeSearchPlayerId : null,
+      now: now,
+    );
   }
 
   void _pumpBot() {
@@ -684,6 +755,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _timer = null;
     _bot?.dispose();
     _bot = null;
+    _vsBot = false;
     _engine = null;
     _searchPhaseStartOverride = null;
     state = null;

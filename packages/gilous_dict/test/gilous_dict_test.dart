@@ -507,4 +507,47 @@ void main() {
       expect(averages[4]!, lessThan(averages[5]!));
     });
   });
+
+  group('FrenchDictionary - Phase 12 index par signature & rapidite bot', () {
+    test('warmUp et motPourNiveau < 50 ms sur le dictionnaire complet', () async {
+      final rawBytes =
+          await File('lib/assets/fr_words_1_9.txt.gz').readAsBytes();
+      final tbBytes =
+          await File('lib/assets/fr_tiebreak.txt.gz').readAsBytes();
+      final full = FrenchDictionary.fromGzipBytes(
+        rawBytes,
+        tiebreakGzipBytes: tbBytes,
+      );
+      full.warmUp();
+      expect(full.signatureCount, greaterThan(50000));
+
+      final draw = <String>['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'];
+      for (var level = 1; level <= 5; level++) {
+        final sw = Stopwatch()..start();
+        final bw = full.motPourNiveau(
+          letters: draw,
+          level: level,
+          rng: Random(level),
+        );
+        sw.stop();
+        expect(bw, isNotNull);
+        expect(full.containsNormalized(bw!.normalizedWord), isTrue);
+        expect(sw.elapsedMilliseconds, lessThan(50));
+      }
+
+      // Niveau 5 retourne bien le score maximum disponible.
+      final best = full.findBestWords(
+        draw,
+        nineLetterBonusPoints: 18,
+        pointsPerLetter: 1,
+        maxResults: 5,
+      );
+      final expert = full.motPourNiveau(
+        letters: draw,
+        level: 5,
+        rng: Random(99),
+      )!;
+      expect(expert.points, best.first.points);
+    });
+  });
 }

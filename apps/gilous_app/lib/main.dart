@@ -16,7 +16,7 @@ class GilousApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     return MaterialApp(
-      title: 'A À Z GILOUS',
+      title: 'A à Z Gilous',
       debugShowCheckedModeBanner: false,
       theme: buildGilousTheme(highContrast: settings.highContrastTheme),
       home: const HomeScreen(),

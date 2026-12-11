@@ -106,9 +106,15 @@ class GilousServer {
         );
       }
       if (enableWebGuest &&
-          (request.url.path.isEmpty || request.url.path == 'index.html')) {
+          (request.url.path.isEmpty ||
+              request.url.path == 'index.html' ||
+              request.url.path == 'join')) {
+        final qCode = (request.url.queryParameters['c'] ??
+                request.url.queryParameters['join'] ??
+                _defaultLocalRoomCode)
+            ?.toUpperCase();
         return Response.ok(
-          buildWebGuestHtml(defaultRoomCode: _defaultLocalRoomCode),
+          buildWebGuestHtml(defaultRoomCode: qCode),
           headers: const <String, String>{
             'content-type': 'text/html; charset=utf-8',
           },

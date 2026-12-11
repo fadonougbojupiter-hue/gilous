@@ -32,7 +32,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('GILOUS'), findsOneWidget);
+    expect(find.text('Gilous'), findsOneWidget);
     await tester.tap(find.byKey(const Key('btn_vs_bot')));
     await tester.pumpAndSettle();
 
@@ -48,13 +48,12 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_confirm_coin_toss')));
     await tester.pumpAndSettle();
 
-    // Constitution des 9 lettres: humain et bot alternent annonce et choix.
+    // Constitution des 9 lettres: humain et bot alternent annonce et choix (delai bot 400-1200 ms).
     for (var step = 0; step < 30; step++) {
-      if (find.textContaining('Passation').evaluate().isNotEmpty ||
-          find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
+      if (find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
         break;
       }
-      // Annonce: l'humain clique sa categorie, ou le bot reflechit (1-6 s).
+      // Annonce: l'humain clique sa categorie, ou le bot reflechit (400-1200 ms).
       final announceConsonant = find.byKey(const Key('btn_announce_consonant'));
       final announceVowel = find.byKey(const Key('btn_announce_vowel'));
       if (announceConsonant.evaluate().isNotEmpty ||
@@ -62,21 +61,20 @@ void main() {
         await tester.tap(announceConsonant);
         await tester.pumpAndSettle();
       } else if (find.textContaining('réfléchit').evaluate().isNotEmpty) {
-        await tester.pump(const Duration(seconds: 7));
+        await tester.pump(const Duration(milliseconds: 1300));
         await tester.pumpAndSettle();
       }
 
-      if (find.textContaining('Passation').evaluate().isNotEmpty ||
-          find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
+      if (find.byKey(const Key('btn_submit_word')).evaluate().isNotEmpty) {
         break;
       }
 
-      // Choix: l'humain clique sa lettre, ou le bot choisit (1-6 s).
+      // Choix: l'humain clique sa lettre, ou le bot choisit (400-1200 ms).
       final botChoose =
           find.text('Bot (niveau 3) choisit une VOYELLE').evaluate().isNotEmpty ||
               find.text('Bot (niveau 3) choisit une CONSONNE').evaluate().isNotEmpty;
       if (botChoose) {
-        await tester.pump(const Duration(seconds: 7));
+        await tester.pump(const Duration(milliseconds: 1300));
         await tester.pumpAndSettle();
       } else if (find.textContaining('choisit une').evaluate().isNotEmpty) {
         // C'est au joueur de choisir: on prend A (voyelle) ou B (consonne).
@@ -90,15 +88,8 @@ void main() {
       }
     }
 
-    // Laisser le ticker (250 ms) basculer la phase en recherche et ouvrir la
-    // passation de l'appareil.
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pumpAndSettle();
-
-    // Recherche: lire les lettres sur la grille et composer un mot valide.
-    expect(find.textContaining('Passation'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('btn_confirm_handoff')));
-    await tester.pumpAndSettle();
+    // Recherche directe (aucune passation inutile contre le bot; le bot a valide en silence).
+    expect(find.byKey(const Key('btn_submit_word')), findsOneWidget);
 
     final available = <String, int>{};
     for (var code = 65; code <= 90; code++) {
@@ -123,14 +114,7 @@ void main() {
     await tester.tap(find.byKey(const Key('btn_submit_word')));
     await tester.pumpAndSettle();
 
-    // Le joueur a valide: passation au bot, qui valide aussitot (Section 8 bis).
-    expect(find.textContaining('enregistr'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('btn_confirm_handoff')));
-    await tester.pumpAndSettle();
-    // Declencher le ticker pour que le bot soumette son mot.
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
+    // Fin de manche immediate (aucune attente artificielle ni passation au bot).
     expect(find.textContaining('Fin de la manche 1'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('btn_next_round')));

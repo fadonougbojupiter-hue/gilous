@@ -7,7 +7,7 @@ String buildWebGuestHtml({String? defaultRoomCode}) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>A À Z GILOUS — Invité Wi-Fi local</title>
+  <title>A à Z Gilous — Invité Wi-Fi local</title>
   <style>
     :root { --bg:#14183D; --card:#272E6B; --cream:#FFF6DF; --lemon:#F7E03C; --red:#FF4D5A; --green:#38D399; --txt:#F6F7FB; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); display:flex; justify-content:center; padding:16px; }
@@ -26,7 +26,7 @@ String buildWebGuestHtml({String? defaultRoomCode}) {
 </head>
 <body>
   <div class="app">
-    <h1>A À Z GILOUS</h1>
+    <h1>A à Z Gilous</h1>
     <div id="joinBox" class="card">
       <label>Pseudonyme</label>
       <input id="pseudo" value="Invité Web" maxlength="20" />
@@ -40,7 +40,8 @@ String buildWebGuestHtml({String? defaultRoomCode}) {
 <script>
 let ws, myId, roomCode, seq=1, wordIndices=[], lastLetters=[];
 const qs = new URLSearchParams(location.search);
-if (qs.get('join')) document.getElementById('code').value = qs.get('join').toUpperCase();
+const initialCode = qs.get('c') || qs.get('join');
+if (initialCode) document.getElementById('code').value = initialCode.toUpperCase();
 
 function joinRoom() {
   const pseudo = document.getElementById('pseudo').value.trim() || 'Invité Web';

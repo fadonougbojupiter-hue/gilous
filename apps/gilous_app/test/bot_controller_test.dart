@@ -136,7 +136,7 @@ void main() {
       );
 
   group('BotController - constitution (Section 8 bis)', () {
-    test('annonce voyelle si trop peu de voyelles, delai 1-6 s', () {
+    test('annonce voyelle si trop peu de voyelles, delai 400-1200 ms', () {
       final bridge = _Bridge();
       final snap = _snap(
         phase: RoundPhase.announcing,
@@ -147,7 +147,10 @@ void main() {
       );
       _ctrl(level: 4, seed: 1, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.schedules.length, 1);
-      expect(bridge.schedules.single.delay.inSeconds, inInclusiveRange(1, 6));
+      expect(
+        bridge.schedules.single.delay.inMilliseconds,
+        inInclusiveRange(400, 1200),
+      );
       bridge.schedules.single.callback();
       expect(bridge.announces, <LetterCategory>[LetterCategory.vowel]);
     });
@@ -186,7 +189,10 @@ void main() {
         );
         _ctrl(level: 4, seed: seed, bridge: bridge, snap: snap).onStateChanged();
         expect(bridge.schedules.length, 1);
-        expect(bridge.schedules.single.delay.inSeconds, inInclusiveRange(1, 6));
+        expect(
+          bridge.schedules.single.delay.inMilliseconds,
+          inInclusiveRange(400, 1200),
+        );
         bridge.schedules.single.callback();
         expect(bridge.picks.length, 1);
         expect(RulesConfig.vowels, contains(bridge.picks.single));
@@ -241,21 +247,22 @@ void main() {
           WordNormalizer.canFormWord(bridge.submits.single, _letters9), isTrue);
     });
 
-    test('programme la soumission dans la fenetre du niveau', () {
+    test('soumet en silence immediatement au debut de la recherche (sans attente)', () {
       final bridge = _Bridge();
       final snap = _snap(
         phase: RoundPhase.searching,
         phaseStartedAt: _now,
         picks: _picks9,
       );
+      final sw = Stopwatch()..start();
       _ctrl(level: 2, seed: 5, bridge: bridge, snap: snap).onStateChanged();
-      expect(bridge.schedules.length, 1);
-      expect(bridge.schedules.single.delay.inSeconds, inInclusiveRange(110, 150));
-      bridge.schedules.single.callback();
+      sw.stop();
+      expect(bridge.schedules, isEmpty);
       expect(bridge.submits.length, 1);
       expect(dict.containsNormalized(bridge.submits.single), isTrue);
       expect(
           WordNormalizer.canFormWord(bridge.submits.single, _letters9), isTrue);
+      expect(sw.elapsedMilliseconds, lessThan(50));
     });
 
     test('meme graine produit le meme mot de recherche', () {
@@ -268,7 +275,7 @@ void main() {
           picks: _picks9,
         );
         _ctrl(level: 3, seed: 42, bridge: bridge, snap: snap).onStateChanged();
-        bridge.schedules.single.callback();
+        expect(bridge.schedules, isEmpty);
         mot ??= bridge.submits.single;
         expect(bridge.submits.single, mot);
       }
@@ -314,16 +321,18 @@ void main() {
     test('dispose empeche le rappel du timer en attente', () {
       final bridge = _Bridge();
       final snap = _snap(
-        phase: RoundPhase.searching,
+        phase: RoundPhase.announcing,
+        announcerId: _kBot,
+        chooserId: _kHuman,
         phaseStartedAt: _now,
-        picks: _picks9,
+        picks: const <LetterPick>[],
       );
       final c = _ctrl(level: 2, seed: 5, bridge: bridge, snap: snap);
       c.onStateChanged();
       expect(bridge.schedules.length, 1);
       c.dispose();
       bridge.schedules.single.callback();
-      expect(bridge.submits, isEmpty);
+      expect(bridge.announces, isEmpty);
     });
   });
 
@@ -394,9 +403,7 @@ void main() {
         ),
       );
       _ctrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
-      expect(bridge.schedules.length, 1);
-      expect(bridge.schedules.single.delay.inSeconds, 3);
-      bridge.schedules.single.callback();
+      expect(bridge.schedules, isEmpty);
       expect(bridge.submits, <String>['CHATSELAN']);
     });
   });

@@ -115,8 +115,98 @@ class FrenchDictionary {
   final Set<String> _wordSet; // for fast contains checks
   final List<String> _tiebreakWords;
 
+  List<String>? _sigKeys;
+  List<List<String>>? _sigBuckets;
+
   int get wordCount => _words.length;
   int get tiebreakCount => _tiebreakWords.length;
+  int get signatureCount {
+    _ensureSignatureIndex();
+    return _sigKeys!.length;
+  }
+
+  /// Construit l'index trié par signature de lettres et effectue un réchauffage (Section 8 bis & 9).
+  void warmUp() {
+    _ensureSignatureIndex();
+    containsNormalized('CHAT');
+  }
+
+  static String _signatureOf(String word) {
+    if (word.length <= 1) return word;
+    final units = List<int>.from(word.codeUnits, growable: false)..sort();
+    return String.fromCharCodes(units);
+  }
+
+  void _ensureSignatureIndex() {
+    if (_sigKeys != null) return;
+    final map = <String, List<String>>{};
+    for (final normWord in _wordSet) {
+      if (normWord.isEmpty || normWord.length > 9) continue;
+      final sig = _signatureOf(normWord);
+      (map[sig] ??= <String>[]).add(normWord);
+    }
+    final keys = map.keys.toList(growable: false)..sort();
+    final buckets = List<List<String>>.generate(
+      keys.length,
+      (i) => map[keys[i]]!..sort(),
+      growable: false,
+    );
+    _sigKeys = keys;
+    _sigBuckets = buckets;
+  }
+
+  List<String>? _lookupSignature(String signature) {
+    final keys = _sigKeys!;
+    var lo = 0;
+    var hi = keys.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      final cmp = keys[mid].compareTo(signature);
+      if (cmp == 0) return _sigBuckets![mid];
+      if (cmp < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return null;
+  }
+
+  /// Génère les signatures distinctes des sous-ensembles non vides d'un tirage (<= 511),
+  /// regroupées par longueur 1..9 (Section 8 bis).
+  static List<List<String>> _subsetSignaturesByLength(List<String> letters) {
+    final cleaned = <int>[];
+    for (final letter in letters) {
+      if (letter.length == 1) {
+        final code = letter.toUpperCase().codeUnitAt(0);
+        if (code >= 65 && code <= 90) {
+          cleaned.add(code);
+        }
+      }
+    }
+    cleaned.sort();
+    final byLen = List<List<String>>.generate(
+      10,
+      (_) => <String>[],
+      growable: false,
+    );
+    final buf = <int>[];
+    void dfs(int start) {
+      if (buf.isNotEmpty && buf.length <= 9) {
+        byLen[buf.length].add(String.fromCharCodes(buf));
+      }
+      if (buf.length == 9) return;
+      for (var i = start; i < cleaned.length; i++) {
+        if (i > start && cleaned[i] == cleaned[i - 1]) continue;
+        buf.add(cleaned[i]);
+        dfs(i + 1);
+        buf.removeLast();
+      }
+    }
+
+    dfs(0);
+    return byLen;
+  }
 
   bool containsNormalized(String normalizedWord) =>
       _wordSet.contains(normalizedWord);
@@ -147,7 +237,7 @@ class FrenchDictionary {
     return candidates[rng.nextInt(candidates.length)];
   }
 
-  /// Retourne les 5 meilleurs mots possibles avec les lettres données (Section 9, A10).
+  /// Retourne les meilleurs mots possibles avec les lettres données via l'index par signature (Section 9, A10).
   /// Trie par points décroissants, puis ordre alphabétique sur la forme normalisée.
   List<BestWord> findBestWords(
     List<String> letters, {
@@ -156,37 +246,25 @@ class FrenchDictionary {
     int maxResults = 5,
   }) {
     if (letters.length != 9) return const <BestWord>[];
-
-    final counts = List<int>.filled(26, 0);
-    for (final letter in letters) {
-      if (letter.length != 1) continue;
-      final idx = letter.codeUnitAt(0) - 65;
-      if (idx >= 0 && idx < 26) counts[idx]++;
-    }
+    _ensureSignatureIndex();
+    final byLen = _subsetSignaturesByLength(letters);
 
     final candidates = <BestWord>[];
-    for (final entry in _words.entries) {
-      final normWord = entry.key;
-      if (normWord.isEmpty || normWord.length > 9) continue;
-
-      var ok = true;
-      final wordCounts = List<int>.filled(26, 0);
-      for (var i = 0; i < normWord.length; i++) {
-        final idx = normWord.codeUnitAt(i) - 65;
-        if (idx < 0 || idx >= 26) { ok = false; break; }
-        wordCounts[idx]++;
-        if (wordCounts[idx] > counts[idx]) { ok = false; break; }
+    for (var len = 9; len >= 1; len--) {
+      for (final sig in byLen[len]) {
+        final words = _lookupSignature(sig);
+        if (words == null) continue;
+        for (final normWord in words) {
+          final points = normWord.length == 9
+              ? nineLetterBonusPoints
+              : normWord.length * pointsPerLetter;
+          candidates.add(BestWord(
+            normalizedWord: normWord,
+            displayWord: _words[normWord] ?? normWord,
+            points: points,
+          ));
+        }
       }
-      if (!ok) continue;
-
-      final points = normWord.length == 9
-          ? nineLetterBonusPoints
-          : normWord.length * pointsPerLetter;
-      candidates.add(BestWord(
-        normalizedWord: normWord,
-        displayWord: entry.value,
-        points: points,
-      ));
     }
 
     candidates.sort((a, b) {
@@ -201,55 +279,110 @@ class FrenchDictionary {
     return candidates;
   }
 
-  /// Choisit le mot du bot pour un niveau 1..5 (Section 8 bis, A11).
-  /// Reutilise findBestWords; le tirage est reproductible a partir de [rng].
+  BestWord _makeBestWord(
+    String normWord, {
+    required int nineLetterBonusPoints,
+    required int pointsPerLetter,
+  }) {
+    final points = normWord.length == 9
+        ? nineLetterBonusPoints
+        : normWord.length * pointsPerLetter;
+    return BestWord(
+      normalizedWord: normWord,
+      displayWord: _words[normWord] ?? normWord,
+      points: points,
+    );
+  }
+
+  /// Choisit rapidement le mot du bot pour un niveau 1..5 grâce à l'index par signature
+  /// (<= 511 sous-ensembles, recherche dichotomique, sans construire la liste complète, Section 8 bis).
+  BestWord? motPourNiveau({
+    required List<String> letters,
+    required int level,
+    required Random rng,
+    int nineLetterBonusPoints = 18,
+    int pointsPerLetter = 1,
+  }) {
+    if (level < 1 || level > 5 || letters.length != 9) return null;
+    _ensureSignatureIndex();
+    final byLen = _subsetSignaturesByLength(letters);
+
+    if (level == 5) {
+      for (var len = 9; len >= 1; len--) {
+        final matches = <String>[];
+        for (final sig in byLen[len]) {
+          final words = _lookupSignature(sig);
+          if (words != null) matches.addAll(words);
+        }
+        if (matches.isNotEmpty) {
+          matches.sort();
+          final picked = matches[rng.nextInt(matches.length)];
+          return _makeBestWord(
+            picked,
+            nineLetterBonusPoints: nineLetterBonusPoints,
+            pointsPerLetter: pointsPerLetter,
+          );
+        }
+      }
+      return null;
+    }
+
+    final targets = switch (level) {
+      1 => const <int>[3, 4],
+      2 => const <int>[4, 5],
+      3 => const <int>[5, 6],
+      _ => const <int>[7, 8],
+    };
+
+    final targetMatches = <String>[];
+    for (final len in targets) {
+      for (final sig in byLen[len]) {
+        final words = _lookupSignature(sig);
+        if (words != null) targetMatches.addAll(words);
+      }
+    }
+    if (targetMatches.isNotEmpty) {
+      targetMatches.sort();
+      final picked = targetMatches[rng.nextInt(targetMatches.length)];
+      return _makeBestWord(
+        picked,
+        nineLetterBonusPoints: nineLetterBonusPoints,
+        pointsPerLetter: pointsPerLetter,
+      );
+    }
+
+    // Repli : longueur la plus proche strictement inférieure à la plage visée.
+    for (var len = targets.first - 1; len >= 1; len--) {
+      final fallbackMatches = <String>[];
+      for (final sig in byLen[len]) {
+        final words = _lookupSignature(sig);
+        if (words != null) fallbackMatches.addAll(words);
+      }
+      if (fallbackMatches.isNotEmpty) {
+        fallbackMatches.sort();
+        return _makeBestWord(
+          fallbackMatches.first,
+          nineLetterBonusPoints: nineLetterBonusPoints,
+          pointsPerLetter: pointsPerLetter,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Alias compatible avec les appels existants (délègue à [motPourNiveau]).
   BestWord? pickBotWord({
     required List<String> letters,
     required int level,
     required Random rng,
     required int nineLetterBonusPoints,
     required int pointsPerLetter,
-  }) {
-    if (level < 1 || level > 5) return null;
-    final all = findBestWords(
-      letters,
-      nineLetterBonusPoints: nineLetterBonusPoints,
-      pointsPerLetter: pointsPerLetter,
-      maxResults: 1 << 20,
-    );
-    if (all.isEmpty) return null;
-    final targets = <int>{};
-    switch (level) {
-      case 1:
-        targets.addAll(<int>[3, 4]);
-        break;
-      case 2:
-        targets.addAll(<int>[4, 5]);
-        break;
-      case 3:
-        targets.addAll(<int>[5, 6]);
-        break;
-      case 4:
-        targets.addAll(<int>[7, 8]);
-        break;
-      default:
-        targets.add(9);
-        break;
-    }
-    final inRange =
-        all.where((w) => targets.contains(w.normalizedWord.length)).toList();
-    if (inRange.isNotEmpty) {
-      return inRange[rng.nextInt(inRange.length)];
-    }
-    final minLen = targets.reduce((a, b) => a < b ? a : b);
-    final below =
-        all.where((w) => w.normalizedWord.length < minLen).toList();
-    if (below.isEmpty) return null;
-    below.sort((a, b) {
-      final d = b.normalizedWord.length.compareTo(a.normalizedWord.length);
-      if (d != 0) return d;
-      return a.normalizedWord.compareTo(b.normalizedWord);
-    });
-    return below.first;
-  }
+  }) =>
+      motPourNiveau(
+        letters: letters,
+        level: level,
+        rng: rng,
+        nineLetterBonusPoints: nineLetterBonusPoints,
+        pointsPerLetter: pointsPerLetter,
+      );
 }

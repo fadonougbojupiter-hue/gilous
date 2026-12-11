@@ -1,11 +1,11 @@
 {
-    "name": "gilous_app",
-    "short_name": "gilous_app",
+    "name": "A à Z Gilous",
+    "short_name": "A à Z Gilous",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Jeu de lettres compétitif français à 2 joueurs.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

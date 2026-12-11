@@ -30,6 +30,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
   late TextEditingController _p2Controller;
   late TextEditingController _codeController;
   late TextEditingController _serverUrlController;
+  late TextEditingController _wifiIpController;
+  late TextEditingController _wifiPortController;
+  String? _remoteError;
   int _selectedRounds = 3;
   int _botLevel = 3;
   _SetupTransportMode _mode = _SetupTransportMode.localOneDevice;
@@ -52,6 +55,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     _p2Controller = TextEditingController(text: 'Joueur 2');
     _codeController = TextEditingController();
     _serverUrlController = TextEditingController(text: 'ws://localhost:8080/ws');
+    _wifiIpController = TextEditingController();
+    _wifiPortController = TextEditingController(text: '8765');
     _mode = widget.initialJoinTab
         ? _SetupTransportMode.internet
         : _SetupTransportMode.localOneDevice;
@@ -63,6 +68,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     _p2Controller.dispose();
     _codeController.dispose();
     _serverUrlController.dispose();
+    _wifiIpController.dispose();
+    _wifiPortController.dispose();
     super.dispose();
   }
 
@@ -159,13 +166,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     onSelectionChanged: (s) {
                       setState(() {
                         _mode = s.first;
-                        if (widget.initialJoinTab &&
-                            _mode == _SetupTransportMode.wifiLocal) {
-                          _serverUrlController.text =
-                              'ws://192.168.1.10:8080/ws';
-                        } else if (_mode == _SetupTransportMode.internet) {
-                          _serverUrlController.text = 'ws://localhost:8080/ws';
-                        }
+                        _remoteError = null;
                       });
                     },
                   ),
@@ -558,8 +559,11 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                   );
                   if (res != null && mounted) {
                     setState(() {
+                      _wifiIpController.text = res.wsUri.host;
+                      _wifiPortController.text = '${res.wsUri.port}';
                       _serverUrlController.text = res.wsUri.toString();
                       _codeController.text = res.roomCode;
+                      _remoteError = null;
                     });
                   }
                 },
@@ -596,9 +600,12 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                               trailing: const Icon(Icons.login_rounded),
                               onTap: () {
                                 setState(() {
+                                  _wifiIpController.text = h.host;
+                                  _wifiPortController.text = '${h.port}';
                                   _serverUrlController.text =
                                       h.wsUri.toString();
                                   _codeController.text = h.roomCode;
+                                  _remoteError = null;
                                 });
                               },
                             ),
@@ -610,17 +617,59 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               ],
             ],
             const SizedBox(height: 12),
-            TextField(
-              controller: _serverUrlController,
-              decoration: InputDecoration(
-                labelText: 'Adresse WebSocket (wss:// ou ws://)',
-                filled: true,
-                fillColor: GilousColors.indigoSurface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+            if (isWifiJoin)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      key: const Key('input_wifi_ip'),
+                      controller: _wifiIpController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: 'Adresse IP de l\'hôte',
+                        hintText: 'Ex : 192.168.1.15',
+                        filled: true,
+                        fillColor: GilousColors.indigoSurface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('input_wifi_port'),
+                      controller: _wifiPortController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Port',
+                        hintText: '8765',
+                        filled: true,
+                        fillColor: GilousColors.indigoSurface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              TextField(
+                controller: _serverUrlController,
+                decoration: InputDecoration(
+                  labelText: 'Adresse WebSocket (wss:// ou ws://)',
+                  filled: true,
+                  fillColor: GilousColors.indigoSurface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 10),
             if (widget.initialJoinTab)
               TextField(
@@ -646,15 +695,50 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               const SizedBox(height: 8),
               _roundSelector(rules),
             ],
+            if (_remoteError != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Text(
+                _remoteError!,
+                style: const TextStyle(
+                  color: GilousColors.penaltyRed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             ElevatedButton.icon(
               key: const Key('btn_start_online_match'),
               onPressed: () async {
-                final rawInput = _serverUrlController.text.trim();
-                final parsedQr = parseWifiQrPayload(rawInput);
-                final uri = parsedQr?.wsUri ?? Uri.tryParse(rawInput);
-                if (uri == null || !uri.hasScheme) return;
-                final code = parsedQr?.roomCode ?? _codeController.text;
+                late final Uri uri;
+                late final String code;
+
+                if (isWifiJoin) {
+                  final check = validateWifiManualEntry(
+                    ip: _wifiIpController.text,
+                    portText: _wifiPortController.text,
+                    roomCode: _codeController.text,
+                  );
+                  if (check.parsed == null) {
+                    setState(() => _remoteError = check.error);
+                    return;
+                  }
+                  setState(() => _remoteError = null);
+                  uri = check.parsed!.wsUri;
+                  code = check.parsed!.roomCode;
+                } else {
+                  final rawInput = _serverUrlController.text.trim();
+                  final parsedQr = parseWifiQrPayload(rawInput);
+                  final parsedUri = parsedQr?.wsUri ?? Uri.tryParse(rawInput);
+                  if (parsedUri == null || !parsedUri.hasScheme) {
+                    setState(
+                      () => _remoteError = 'Adresse WebSocket invalide.',
+                    );
+                    return;
+                  }
+                  setState(() => _remoteError = null);
+                  uri = parsedUri;
+                  code = parsedQr?.roomCode ?? _codeController.text;
+                }
 
                 final onlineCtrl = ref.read(onlineMatchProvider.notifier);
                 if (widget.initialJoinTab) {
