@@ -377,6 +377,28 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
           readySent: cur.readySent,
           now: now,
         );
+      case MessageType.tiebreak_attempt:
+        // Verdict immediat de la tentative de departage (§2 bis).
+        final valid = msg.payload['valid'] == true;
+        final verdict = (msg.payload['message'] as String?) ??
+            (valid
+                ? 'Mot valide : departage remporte.'
+                : 'Mot non valide, continuez.');
+        state = OnlineMatchUiState(
+          transportState: cur.transportState,
+          snapshot: cur.snapshot,
+          playerId: cur.playerId,
+          roomCode: cur.roomCode,
+          wifiHostInfo: cur.wifiHostInfo,
+          isBleHost: cur.isBleHost,
+          infoMessage: verdict,
+          readySent: cur.readySent,
+          now: now,
+        );
+      case MessageType.tiebreak_start:
+      case MessageType.tiebreak_result:
+        // Le snapshot qui suit porte l'etat complet ; rien a afficher ici.
+        return;
       case MessageType.join:
       case MessageType.ready:
       case MessageType.announce:
@@ -496,6 +518,14 @@ class OnlineMatchController extends StateNotifier<OnlineMatchUiState?> {
     await _sendAction(
       MessageType.submit,
       <String, dynamic>{'word': word},
+    );
+  }
+
+  /// Abandon explicite (§2 bis) : le serveur applique le forfait du match.
+  Future<void> forfeit() async {
+    await _sendAction(
+      MessageType.event,
+      <String, dynamic>{'event': 'abandon'},
     );
   }
 

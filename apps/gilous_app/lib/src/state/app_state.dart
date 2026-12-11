@@ -330,7 +330,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         announceCategory: announce,
         pickLetter: pickLetter,
         submitWord: _submitBotWord,
-        submitTiebreak: (guess) => submitScrambledTiebreak(p2.id, guess),
+        submitTiebreak: (word) => submitTiebreakAttempt(p2.id, word),
         scheduleLater: (delay, callback) {
           final t = Timer(delay, callback);
           return () => t.cancel();
@@ -463,17 +463,13 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
       final now = DateTime.now().toUtc();
       final round = engine.currentRound;
-      final isLocalSearching = (engine.status == MatchStatus.playing &&
-              round != null &&
-              round.phase == RoundPhase.searching) ||
-          (engine.status == MatchStatus.tiebreak &&
-              engine.tiebreak?.stage == TiebreakStage.suddenDeath);
+      final isLocalSearching = engine.status == MatchStatus.playing &&
+          round != null &&
+          round.phase == RoundPhase.searching;
       if (isLocalSearching &&
           cur.activeSearchPlayerId != null &&
           _searchPhaseStartOverride != null) {
-        final limit = engine.status == MatchStatus.tiebreak
-            ? engine.rules.suddenDeathDuration
-            : engine.rules.searchDuration;
+        final limit = engine.rules.searchDuration;
         final elapsed = now.difference(_searchPhaseStartOverride!);
         if (elapsed >= limit) {
           submitLocalWord('');
@@ -608,10 +604,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   Duration? activeSearchRemaining(DateTime now) {
     final engine = _engine;
     if (engine == null || _searchPhaseStartOverride == null) return null;
-    final limit = engine.status == MatchStatus.tiebreak
-        ? engine.rules.suddenDeathDuration
-        : engine.rules.searchDuration;
-    final rem = limit - now.difference(_searchPhaseStartOverride!);
+    final rem = engine.rules.searchDuration -
+        now.difference(_searchPhaseStartOverride!);
     return rem.isNegative ? Duration.zero : rem;
   }
 
@@ -622,32 +616,6 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final activePid = cur.activeSearchPlayerId;
     if (activePid == null) return;
     final now = DateTime.now().toUtc();
-
-    if (engine.status == MatchStatus.tiebreak &&
-        engine.tiebreak?.stage == TiebreakStage.suddenDeath) {
-      engine.submitTiebreak(activePid, rawWord, now);
-      _playSound(GilousSound.valid);
-      final snap = engine.snapshot();
-      _persistOnPhaseChange(snap);
-      if (snap.status == MatchStatus.tiebreak &&
-          snap.tiebreak!.suddenDeathSubmissions.length == 1) {
-        final nextPlayer = snap.players.firstWhere((p) => p.id != activePid);
-        _searchPhaseStartOverride = null;
-        state = LocalMatchUiState(
-          snapshot: snap,
-          handoffTargetPlayerId: nextPlayer.id,
-          handoffReason:
-              'Mot enregistré et masqué. Passez l\'appareil à ${nextPlayer.pseudo}.',
-          now: now,
-        );
-        _pumpBot();
-        return;
-      }
-      _checkHistory(snap);
-      state = LocalMatchUiState(snapshot: snap, now: now);
-      _pumpBot();
-      return;
-    }
 
     engine.submitWord(activePid, rawWord, now);
     _playSound(GilousSound.valid);
@@ -671,20 +639,45 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _pumpBot();
   }
 
-  void submitScrambledTiebreak(String playerId, String guess) {
+  /// Tentative de departage v2 (§2 bis) : verdict immediat affiche via
+  /// `feedbackMessage`, aucune penalite si invalide (le moteur decide).
+  void submitTiebreakAttempt(String playerId, String word) {
     final engine = _engine;
     final cur = state;
     if (engine == null || cur == null) return;
     final now = DateTime.now().toUtc();
-    final res = engine.submitTiebreak(playerId, guess, now);
+    final res = engine.submitTiebreak(playerId, word, now);
     final snap = engine.snapshot();
+    final lastAttempt = res.accepted
+        ? engine.tiebreak?.currentTrial?.attempts.lastOrNull
+        : null;
+    if (lastAttempt?.valid ?? false) {
+      _playSound(GilousSound.valid);
+    }
     _persistOnPhaseChange(snap);
     _checkHistory(snap);
     state = LocalMatchUiState(
       snapshot: snap,
-      feedbackMessage: snap.status == MatchStatus.finished ? null : res.message,
+      feedbackMessage: snap.status == MatchStatus.finished ||
+              snap.status == MatchStatus.forfeited
+          ? null
+          : res.message,
       now: now,
     );
+    _pumpBot();
+  }
+
+  /// Abandon explicite (§2 bis) : le joueur donne le match perdu.
+  void forfeitLocalMatch(String playerId) {
+    final engine = _engine;
+    final cur = state;
+    if (engine == null || cur == null) return;
+    if (!engine.forfeitMatch(playerId).accepted) return;
+    final now = DateTime.now().toUtc();
+    final snap = engine.snapshot();
+    _persistOnPhaseChange(snap);
+    _checkHistory(snap);
+    state = LocalMatchUiState(snapshot: snap, now: now);
     _pumpBot();
   }
 
@@ -697,29 +690,6 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
     _checkHistory(snap);
-    if (snap.status == MatchStatus.tiebreak &&
-        snap.tiebreak?.stage == TiebreakStage.suddenDeath) {
-      if (_vsBot) {
-        _searchPhaseStartOverride = now;
-        state = LocalMatchUiState(
-          snapshot: snap,
-          activeSearchPlayerId: snap.players.first.id,
-          now: now,
-        );
-        _pumpBot();
-        return;
-      }
-      final first = snap.players.first;
-      state = LocalMatchUiState(
-        snapshot: snap,
-        handoffTargetPlayerId: first.id,
-        handoffReason:
-            'Mort subite : passez l\'appareil à ${first.pseudo} (60 s).',
-        now: now,
-      );
-      _pumpBot();
-      return;
-    }
     state = LocalMatchUiState(snapshot: snap, now: now);
     _pumpBot();
   }
@@ -730,25 +700,18 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final bot = _bot;
     if (engine == null || cur == null || bot == null) return;
     final now = DateTime.now().toUtc();
-    if (engine.status == MatchStatus.tiebreak &&
-        engine.tiebreak?.stage == TiebreakStage.suddenDeath) {
-      engine.submitTiebreak(bot.botId, rawWord, now);
-    } else if (engine.currentRound?.phase == RoundPhase.searching) {
-      engine.submitWord(bot.botId, rawWord, now);
-    } else {
+    if (engine.currentRound?.phase != RoundPhase.searching) {
       return;
     }
+    engine.submitWord(bot.botId, rawWord, now);
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
     _checkHistory(snap);
     final stillSearching = snap.status == MatchStatus.playing &&
         snap.currentRound?.phase == RoundPhase.searching;
-    final stillSuddenDeath = snap.status == MatchStatus.tiebreak &&
-        snap.tiebreak?.stage == TiebreakStage.suddenDeath;
     state = LocalMatchUiState(
       snapshot: snap,
-      activeSearchPlayerId:
-          (stillSearching || stillSuddenDeath) ? cur.activeSearchPlayerId : null,
+      activeSearchPlayerId: stillSearching ? cur.activeSearchPlayerId : null,
       now: now,
     );
   }
@@ -770,7 +733,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       return;
     }
     final key =
-        '${snap.status.name}:${snap.currentRound?.roundNumber}:${snap.currentRound?.phase.name}:${snap.currentRound?.picks.length}:${snap.currentRound?.submissionsByPlayer.length}:${snap.tiebreak?.stage.name}:${snap.tiebreak?.attemptNumber}';
+        '${snap.status.name}:${snap.currentRound?.roundNumber}:${snap.currentRound?.phase.name}:${snap.currentRound?.picks.length}:${snap.currentRound?.submissionsByPlayer.length}:${snap.tiebreak?.currentTrial?.number ?? 0}';
     if (key == _lastSavedPhaseKey) return;
     _lastSavedPhaseKey = key;
     _ref.read(savedActiveMatchProvider.notifier).state = snap;

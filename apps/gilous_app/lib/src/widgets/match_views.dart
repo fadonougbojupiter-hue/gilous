@@ -468,3 +468,167 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
     );
   }
 }
+
+/// Vue d'une epreuve de departage v2 (§2/§2 bis, Phase 13) : compteur
+/// « Epreuve n° N », chronometre, 9 lettres (fondu anime a chaque nouvelle
+/// epreuve), tentatives du joueur courant avec verdict immediat, saisie
+/// libre (tentatives multiples sans penalite) et abandon confirme.
+class TiebreakTrialView extends StatefulWidget {
+  const TiebreakTrialView({
+    super.key,
+    required this.trial,
+    required this.remaining,
+    required this.myAttempts,
+    required this.onSubmit,
+    required this.onAbandon,
+    this.feedback,
+    this.playerSelector,
+  });
+
+  final TiebreakTrial trial;
+  final Duration remaining;
+  final List<TiebreakAttempt> myAttempts;
+  final String? feedback;
+  final Widget? playerSelector;
+  final void Function(String word) onSubmit;
+  final VoidCallback onAbandon;
+
+  @override
+  State<TiebreakTrialView> createState() => _TiebreakTrialViewState();
+}
+
+class _TiebreakTrialViewState extends State<TiebreakTrialView> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirmAbandon() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Abandonner le match ?'),
+        content: const Text(
+          'Si vous abandonnez, vous perdez le departage donc le match.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Continuer'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Abandonner'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) widget.onAbandon();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trial = widget.trial;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                Text(
+                  'Epreuve n° ${trial.number}',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: GilousColors.lemonAccent,
+                      ),
+                ),
+                CountdownBadge(remaining: widget.remaining),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 600),
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
+          child: Wrap(
+            key: ValueKey<int>(trial.number),
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: trial.letters
+                .map((l) => LetterTile(letter: l, size: 46))
+                .toList(),
+          ),
+        ),
+        if (widget.playerSelector != null) ...<Widget>[
+          const SizedBox(height: 14),
+          widget.playerSelector!,
+        ],
+        if (widget.myAttempts.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: widget.myAttempts.map((a) {
+              return Chip(
+                label: Text(
+                  '${a.rawWord.toUpperCase()} ${a.valid ? '✓' : '✗'}',
+                  style: TextStyle(
+                    color: a.valid
+                        ? GilousColors.lemonAccent
+                        : GilousColors.textMuted,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextField(
+          controller: _controller,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+            labelText: 'Votre mot',
+            filled: true,
+            fillColor: GilousColors.indigoCard,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onSubmitted: (value) {
+            widget.onSubmit(value);
+            _controller.clear();
+          },
+        ),
+        if (widget.feedback != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            widget.feedback!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: GilousColors.lemonAccent),
+          ),
+        ],
+        const Spacer(),
+        ElevatedButton(
+          onPressed: () {
+            widget.onSubmit(_controller.text);
+            _controller.clear();
+          },
+          child: const Text('Valider'),
+        ),
+        TextButton(
+          onPressed: _confirmAbandon,
+          child: const Text('Abandonner'),
+        ),
+      ],
+    );
+  }
+}

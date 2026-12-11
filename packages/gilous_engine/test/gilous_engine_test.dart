@@ -458,6 +458,16 @@ void main() {
           engine.snapshot(viewerPlayerId: 'p2').tiebreak!.currentTrial!.letters);
     });
 
+    test('departage v2 : abandon explicite, l autre joueur gagne (§2 bis)', () {
+      final engine = _engineEgalite(seed: 21);
+      expect(engine.status, MatchStatus.tiebreak);
+      expect(engine.forfeitMatch('p1').accepted, isTrue);
+      expect(engine.status, MatchStatus.forfeited);
+      expect(engine.winnerId, 'p2');
+      // Un second abandon est refuse (match termine).
+      expect(engine.forfeitMatch('p2').accepted, isFalse);
+    });
+
     test('departage v2 : garde-fou A13 au moins 5 mots valides au tirage', () {
       const alphabetTest = ['A', 'E', 'I', 'L', 'O', 'S', 'T'];
       final mots = <String>{

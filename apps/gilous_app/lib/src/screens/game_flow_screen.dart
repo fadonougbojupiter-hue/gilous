@@ -6,7 +6,6 @@ import 'package:gilous_engine/gilous_engine.dart';
 import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
-import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
 import '../widgets/responsive_scaffold.dart';
@@ -196,34 +195,18 @@ class GameFlowScreen extends ConsumerWidget {
       );
     }
 
-    if (snap.status == MatchStatus.tiebreak && snap.tiebreak != null) {
-      final tb = snap.tiebreak!;
-      if (tb.stage == TiebreakStage.suddenDeath) {
-        final active = snap.players
-            .firstWhere((p) => p.id == (ui.activeSearchPlayerId ?? snap.players[0].id));
-        final rem = controller.activeSearchRemaining(now) ??
-            const RulesConfig.provisional().suddenDeathDuration;
-        return TactileWordSearchView(
-          letters: tb.scrambledLetters,
-          activePlayer: active,
-          remaining: rem,
-          vibrationsEnabled: settings.vibrationsEnabled,
-          isBot: active.pseudo.startsWith('Bot ('),
-          subtitle: 'Mort subite : trouvez le mot le plus long en 60 s !',
-          onTileTap: () => ref
-              .read(soundServiceProvider)
-              .play(GilousSound.tile, enabled: settings.soundsEnabled, volume: settings.soundVolume),
-          onSubmit: controller.submitLocalWord,
-        );
-      }
-      final rem = const RulesConfig.provisional().tiebreakDuration -
-          now.difference(tb.startedAt);
-      return _ScrambledTiebreakView(
+    if (snap.status == MatchStatus.tiebreak &&
+        snap.tiebreak != null &&
+        snap.tiebreak!.currentTrial != null) {
+      final trial = snap.tiebreak!.currentTrial!;
+      final rem = trial.startedAt
+          .add(const RulesConfig.provisional().tiebreakTrialDuration)
+          .difference(now);
+      return _LocalTiebreakView(
         snapshot: snap,
-        tiebreak: tb,
+        trial: trial,
         remaining: rem.isNegative ? Duration.zero : rem,
         feedback: ui.feedbackMessage,
-        onGuess: controller.submitScrambledTiebreak,
       );
     }
 
@@ -578,112 +561,70 @@ class _RoundSummaryView extends StatelessWidget {
   }
 }
 
-class _ScrambledTiebreakView extends StatefulWidget {
-  const _ScrambledTiebreakView({
+/// Departage v2 en local (§2 bis) : deux joueurs sur le meme appareil
+/// (ou contre le bot) — selection du joueur humain qui soumet, historique
+/// limite a ses tentatives, abandon confirme.
+class _LocalTiebreakView extends ConsumerStatefulWidget {
+  const _LocalTiebreakView({
     required this.snapshot,
-    required this.tiebreak,
+    required this.trial,
     required this.remaining,
-    required this.onGuess,
     this.feedback,
   });
 
   final MatchSnapshot snapshot;
-  final TiebreakState tiebreak;
+  final TiebreakTrial trial;
   final Duration remaining;
   final String? feedback;
-  final void Function(String playerId, String guess) onGuess;
 
   @override
-  State<_ScrambledTiebreakView> createState() => _ScrambledTiebreakViewState();
+  ConsumerState<_LocalTiebreakView> createState() =>
+      _LocalTiebreakViewState();
 }
 
-class _ScrambledTiebreakViewState extends State<_ScrambledTiebreakView> {
-  final TextEditingController _guessController = TextEditingController();
+class _LocalTiebreakViewState extends ConsumerState<_LocalTiebreakView> {
   late String _selectedPlayerId;
+
+  List<Player> get _humans => widget.snapshot.players
+      .where((p) => !p.pseudo.startsWith('Bot ('))
+      .toList();
 
   @override
   void initState() {
     super.initState();
-    _selectedPlayerId = widget.snapshot.players.first.id;
-  }
-
-  @override
-  void dispose() {
-    _guessController.dispose();
-    super.dispose();
+    final humans = _humans;
+    _selectedPlayerId =
+        (humans.isNotEmpty ? humans.first : widget.snapshot.players.first).id;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  'Départage (${widget.tiebreak.attemptNumber}/3)',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: GilousColors.lemonAccent,
-                      ),
-                ),
-                CountdownBadge(remaining: widget.remaining),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: widget.tiebreak.scrambledLetters
-              .map((l) => LetterTile(letter: l, size: 46))
-              .toList(),
-        ),
-        const SizedBox(height: 18),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 10,
-          children: widget.snapshot.players.map((p) {
-            return ChoiceChip(
-              label: Text(p.pseudo),
-              selected: _selectedPlayerId == p.id,
-              onSelected: (_) => setState(() => _selectedPlayerId = p.id),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _guessController,
-          textCapitalization: TextCapitalization.characters,
-          decoration: InputDecoration(
-            labelText: 'Mot retrouvé',
-            filled: true,
-            fillColor: GilousColors.indigoCard,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        if (widget.feedback != null) ...<Widget>[
-          const SizedBox(height: 8),
-          Text(
-            widget.feedback!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: GilousColors.lemonAccent),
-          ),
-        ],
-        const Spacer(),
-        ElevatedButton(
-          onPressed: () {
-            widget.onGuess(_selectedPlayerId, _guessController.text);
-            _guessController.clear();
-          },
-          child: const Text('Valider le départage'),
-        ),
-      ],
+    final humans = _humans;
+    final controller = ref.read(localMatchProvider.notifier);
+    return TiebreakTrialView(
+      trial: widget.trial,
+      remaining: widget.remaining,
+      myAttempts: widget.trial.attempts
+          .where((a) => a.playerId == _selectedPlayerId)
+          .toList(),
+      feedback: widget.feedback,
+      playerSelector: humans.length > 1
+          ? Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              children: humans.map((p) {
+                return ChoiceChip(
+                  label: Text(p.pseudo),
+                  selected: _selectedPlayerId == p.id,
+                  onSelected: (_) =>
+                      setState(() => _selectedPlayerId = p.id),
+                );
+              }).toList(),
+            )
+          : null,
+      onSubmit: (word) =>
+          controller.submitTiebreakAttempt(_selectedPlayerId, word),
+      onAbandon: () => controller.forfeitLocalMatch(_selectedPlayerId),
     );
   }
 }

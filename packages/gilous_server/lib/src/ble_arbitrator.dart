@@ -217,8 +217,15 @@ class BleLocalArbitrator {
           }
         }
 
-      case MessageType.snapshot:
       case MessageType.event:
+        // Abandon explicite (§2 bis) : event 'abandon' -> match perdu.
+        if (msg.payload['event'] == 'abandon' &&
+            engine.forfeitMatch(playerId).accepted) {
+          await _broadcastSnapshots();
+        }
+        return;
+
+      case MessageType.snapshot:
       case MessageType.error:
       case MessageType.tiebreak_start:
       case MessageType.tiebreak_attempt:

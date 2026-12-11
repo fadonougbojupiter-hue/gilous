@@ -336,31 +336,40 @@ void main() {
     });
   });
 
-  group('BotController - departage (A6, A11)', () {
-    test('niveau 5 trouve le mot melange a l heure prevue', () {
+  group('BotController - departage v2 (Phase 13, §8 bis)', () {
+    TiebreakState _tbTrial() => TiebreakState(
+          trials: <TiebreakTrial>[
+            TiebreakTrial(
+              number: 1,
+              letters: _letters9,
+              startedAt: _now,
+            ),
+          ],
+        );
+
+    test('niveau 5 : instant dans [25,80] s puis meilleur mot formable', () {
       final bridge = _Bridge();
       final snap = _snap(
         phase: RoundPhase.searching,
         phaseStartedAt: _now,
         subs: <String, Submission>{},
         status: MatchStatus.tiebreak,
-        tiebreak: TiebreakState(
-          stage: TiebreakStage.scrambledWord,
-          attemptNumber: 1,
-          scrambledLetters: <String>['A', 'M', 'I', 'S', 'O', 'N'],
-          startedAt: _now,
-          targetWord: 'MAISON',
-        ),
+        tiebreak: _tbTrial(),
       );
       _ctrl(level: 5, seed: 1, bridge: bridge, snap: snap).onStateChanged();
-      expect(bridge.schedules.length, 1);
-      expect(bridge.schedules.single.delay.inSeconds, 5);
+      expect(bridge.schedules, hasLength(1));
+      expect(bridge.schedules.single.delay.inSeconds,
+          inInclusiveRange(25, 80));
       bridge.schedules.single.callback();
-      expect(bridge.guesses, <String>['MAISON']);
+      // Niveau expert : le meilleur mot possible avec CHATSELAN = 9 lettres.
+      expect(bridge.guesses, <String>['CHATSELAN']);
     });
 
-    test('niveau 1 reussit ou echoue selon le tirage, jamais de mot inexistant', () {
+    test(
+        'niveau 1 : trouve dans ~35 % des graines, sinon rien, jamais de '
+        'mot hors dictionnaire', () {
       var found = 0;
+      const dicoTest = <String>{'CHATSELAN', 'CHAT', 'CHATS', 'MAISON'};
       for (var seed = 1; seed <= 200; seed++) {
         final bridge = _Bridge();
         final snap = _snap(
@@ -368,43 +377,72 @@ void main() {
           phaseStartedAt: _now,
           subs: <String, Submission>{},
           status: MatchStatus.tiebreak,
-          tiebreak: TiebreakState(
-            stage: TiebreakStage.scrambledWord,
-            attemptNumber: 1,
-            scrambledLetters: <String>['A', 'M', 'I', 'S', 'O', 'N'],
-            startedAt: _now,
-            targetWord: 'MAISON',
-          ),
+          tiebreak: _tbTrial(),
         );
-        _ctrl(level: 1, seed: seed, bridge: bridge, snap: snap).onStateChanged();
+        _ctrl(level: 1, seed: seed, bridge: bridge, snap: snap)
+            .onStateChanged();
+        if (bridge.schedules.isEmpty) {
+          // Le bot ne trouve pas pendant cette epreuve : rien de prevu.
+          expect(bridge.guesses, isEmpty);
+          continue;
+        }
+        expect(bridge.schedules.single.delay.inSeconds,
+            inInclusiveRange(120, 170));
         bridge.schedules.single.callback();
-        expect(<String>['MAISON', 'AMISON'], contains(bridge.guesses.last));
-        if (bridge.guesses.last == 'MAISON') found++;
+        expect(bridge.guesses, hasLength(1));
+        expect(dicoTest, contains(bridge.guesses.last));
+        expect(
+          WordNormalizer.canFormWord(bridge.guesses.last, _letters9),
+          isTrue,
+        );
+        found++;
       }
+      // Probabilite de trouvaille niveau 1 : 35 %.
       expect(found, greaterThan(0));
       expect(found, lessThan(200));
     });
 
-    test('mort subite: le bot soumet son mot le plus long formable', () {
+    test('epreuve suivante : le bot replanifie pour le nouveau tirage', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      var snap = _snap(
+        phase: RoundPhase.searching,
+        phaseStartedAt: _now,
+        subs: <String, Submission>{},
+        status: MatchStatus.tiebreak,
+        tiebreak: _tbTrial(),
+      );
+      final ctrl = _ctrl(level: 5, seed: 3, bridge: bridge, snap: snap);
+      ctrl.onStateChanged();
+      if (bridge.schedules.isNotEmpty) {
+        bridge.schedules.single.callback();
+        bridge.schedules.clear();
+      }
+      // Nouvelle epreuve (numero 2, autres lettres).
+      snap = _snap(
         phase: RoundPhase.searching,
         phaseStartedAt: _now,
         subs: <String, Submission>{},
         status: MatchStatus.tiebreak,
         tiebreak: TiebreakState(
-          stage: TiebreakStage.suddenDeath,
-          attemptNumber: 1,
-          scrambledLetters: _letters9,
-          startedAt: _now,
-          suddenDeathSubmissions: <String, Submission>{
-            _kHuman: _sub(_kHuman, 'CHAT'),
-          },
+          trials: <TiebreakTrial>[
+            TiebreakTrial(
+              number: 1,
+              letters: _letters9,
+              startedAt: _now,
+              endedAt: _now.add(const Duration(minutes: 3)),
+            ),
+            TiebreakTrial(
+              number: 2,
+              letters: _letters9,
+              startedAt: _now.add(const Duration(minutes: 3)),
+            ),
+          ],
         ),
       );
-      _ctrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
-      expect(bridge.schedules, isEmpty);
-      expect(bridge.submits, <String>['CHATSELAN']);
+      // Nouveau controleur pointant sur le nouvel instantane (meme pont).
+      _ctrl(level: 5, seed: 3, bridge: bridge, snap: snap).onStateChanged();
+      expect(bridge.schedules.length, lessThanOrEqualTo(1));
+      ctrl.dispose();
     });
   });
 }

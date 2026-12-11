@@ -255,9 +255,16 @@ class MatchRoom {
         }
         return;
 
+      case MessageType.event:
+        // Abandon explicite (§2 bis) : event 'abandon' -> match perdu.
+        if (msg.payload['event'] == 'abandon' &&
+            engine.forfeitMatch(playerId).accepted) {
+          broadcastSnapshots();
+        }
+        return;
+
       case MessageType.join:
       case MessageType.snapshot:
-      case MessageType.event:
       case MessageType.error:
       case MessageType.tiebreak_start:
       case MessageType.tiebreak_attempt:

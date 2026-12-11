@@ -40,12 +40,15 @@ class BotController {
   final void Function(String) submitTiebreak;
   final ScheduleLater scheduleLater;
 
-  static const Map<int, int> _tiebreakDelaySeconds = <int, int>{
-    1: 25,
-    2: 20,
-    3: 15,
-    4: 10,
-    5: 5,
+  /// Departage v2 (§8 bis) : intervalle (min, max) en secondes de l'instant
+  /// de la trouvaille eventuelle, par niveau.
+  static const Map<int, (int, int)> _tiebreakWindowSeconds =
+      <int, (int, int)>{
+    1: (120, 170),
+    2: (90, 160),
+    3: (60, 140),
+    4: (40, 110),
+    5: (25, 80),
   };
   static const Map<int, int> _tiebreakSuccessPercent = <int, int>{
     1: 35,
@@ -97,7 +100,6 @@ class BotController {
   void Function()? _pending;
   bool _cancelled = false;
   int _lastTiebreakAttempt = -1;
-  int _lastSuddenDeathAttempt = -1;
 
   Duration _letterDelay() => Duration(milliseconds: 400 + rng.nextInt(801));
 
@@ -187,49 +189,47 @@ class BotController {
     submitWord(word);
   }
 
+  /// Departage v2 (§8 bis) : a chaque epreuve, le bot « trouve » un mot
+  /// avec la probabilite de son niveau, a un instant tire dans l'intervalle
+  /// du niveau. S'il ne trouve pas, il ne soumet rien pendant l'epreuve :
+  /// le moteur lancera une nouvelle epreuve apres 3 minutes.
   void _pumpTiebreak(MatchSnapshot snap) {
     final tb = snap.tiebreak;
-    if (tb == null || tb.winnerId != null) return;
-    if (tb.stage == TiebreakStage.scrambledWord) {
-      if (_lastTiebreakAttempt != tb.attemptNumber) {
-        _lastTiebreakAttempt = tb.attemptNumber;
-        final delaySec = _tiebreakDelaySeconds[level]!;
-        final at = tb.startedAt.add(Duration(seconds: delaySec));
-        final remaining = at.difference(now());
-        if (remaining <= Duration.zero) {
-          if (_cancelled) return;
-          _submitTiebreakGuess(tb);
-        } else {
-          _pending = scheduleLater(remaining, () {
-            if (_cancelled) return;
-            _pending = null;
-            _submitTiebreakGuess(tb);
-          });
-        }
-      }
-    } else if (_lastSuddenDeathAttempt != tb.attemptNumber) {
-      _lastSuddenDeathAttempt = tb.attemptNumber;
-      final botSubmitted = tb.suddenDeathSubmissions.containsKey(botId);
-      if (!botSubmitted && _pending == null) {
-        final best = dict.motPourNiveau(
-          letters: tb.scrambledLetters,
-          level: 5,
-          rng: rng,
-          nineLetterBonusPoints: rules.nineLetterWordPoints,
-          pointsPerLetter: rules.pointsPerLetter,
-        );
-        final word = best?.normalizedWord ?? '';
-        submitWord(word);
+    if (tb == null || tb.isResolved) return;
+    final trial = tb.currentTrial;
+    if (trial == null) return;
+    if (_lastTiebreakAttempt == trial.number) return;
+    _lastTiebreakAttempt = trial.number;
+
+    final finds = rng.nextInt(100) < _tiebreakSuccessPercent[level]!;
+    if (!finds) return;
+    final window = _tiebreakWindowSeconds[level]!;
+    final offsetSec = window.$1 + rng.nextInt(window.$2 - window.$1 + 1);
+    final at = trial.startedAt.add(Duration(seconds: offsetSec));
+    final remaining = at.difference(now());
+
+    void fire() {
+      if (_cancelled) return;
+      _pending = null;
+      final word = dict
+          .motPourNiveau(
+            letters: trial.letters,
+            level: level,
+            rng: rng,
+            nineLetterBonusPoints: rules.nineLetterWordPoints,
+            pointsPerLetter: rules.pointsPerLetter,
+          )
+          ?.normalizedWord;
+      if (word != null && word.isNotEmpty) {
+        submitTiebreak(word);
       }
     }
-  }
 
-  void _submitTiebreakGuess(TiebreakState tb) {
-    final success = rng.nextInt(100) < _tiebreakSuccessPercent[level]!;
-    final guess = success
-        ? (tb.targetWord ?? tb.scrambledLetters.join())
-        : tb.scrambledLetters.join();
-    submitTiebreak(guess);
+    if (remaining <= Duration.zero) {
+      fire();
+    } else {
+      _pending = scheduleLater(remaining, fire);
+    }
   }
 
   void dispose() {

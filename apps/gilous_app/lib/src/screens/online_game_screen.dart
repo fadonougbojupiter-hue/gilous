@@ -9,7 +9,6 @@ import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
 import '../theme/gilous_theme.dart';
-import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
 import '../widgets/responsive_scaffold.dart';
@@ -22,12 +21,11 @@ class OnlineGameScreen extends ConsumerStatefulWidget {
 }
 
 class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
-  final TextEditingController _tbController = TextEditingController();
+  SoundService? _soundService;
 
   @override
   void dispose() {
-    ref.read(soundServiceProvider).stopMusic();
-    _tbController.dispose();
+    _soundService?.stopMusic();
     super.dispose();
   }
 
@@ -36,6 +34,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     final ui = ref.watch(onlineMatchProvider);
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(onlineMatchProvider.notifier);
+    _soundService = ref.read(soundServiceProvider);
 
     ref.listen(onlineMatchProvider, (_, next) {
       final s = ref.read(settingsProvider);
@@ -283,62 +282,23 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
       );
     }
 
-    if (snap.status == MatchStatus.tiebreak && snap.tiebreak != null) {
-      final tb = snap.tiebreak!;
-      final limit = tb.stage == TiebreakStage.suddenDeath
-          ? const RulesConfig.provisional().suddenDeathDuration
-          : const RulesConfig.provisional().tiebreakDuration;
-      final rem = limit - now.difference(tb.startedAt);
-      final safeRem = rem.isNegative ? Duration.zero : rem;
-      if (tb.stage == TiebreakStage.suddenDeath) {
-        final me = snap.players.firstWhere((p) => p.id == myPid);
-        return TactileWordSearchView(
-          letters: tb.scrambledLetters,
-          activePlayer: me,
-          remaining: safeRem,
-          vibrationsEnabled: settings.vibrationsEnabled,
-          subtitle: 'Mort subite (60 s)',
-          onSubmit: controller.submitWord,
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  Text('Départage (${tb.attemptNumber}/3)'),
-                  CountdownBadge(remaining: safeRem),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: tb.scrambledLetters
-                .map((l) => LetterTile(letter: l, size: 44))
-                .toList(),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _tbController,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Votre réponse'),
-          ),
-          const Spacer(),
-          ElevatedButton(
-            onPressed: () {
-              controller.submitWord(_tbController.text);
-              _tbController.clear();
-            },
-            child: const Text('Valider'),
-          ),
-        ],
+    if (snap.status == MatchStatus.tiebreak &&
+        snap.tiebreak != null &&
+        snap.tiebreak!.currentTrial != null) {
+      final trial = snap.tiebreak!.currentTrial!;
+      final rem = trial.startedAt
+          .add(const RulesConfig.provisional().tiebreakTrialDuration)
+          .difference(now);
+      final me = myPid;
+      return TiebreakTrialView(
+        trial: trial,
+        remaining: rem.isNegative ? Duration.zero : rem,
+        myAttempts: trial.attempts
+            .where((a) => a.playerId == me)
+            .toList(),
+        feedback: ui.infoMessage,
+        onSubmit: controller.submitWord,
+        onAbandon: controller.forfeit,
       );
     }
 

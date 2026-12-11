@@ -65,8 +65,8 @@ class RulesScreen extends StatelessWidget {
                 accentColor: GilousColors.penaltyRed,
                 bullets: <String>[
                   'Matchs proposés en ${rules.allowedRoundCounts.join(', ')} manches ; le vainqueur est celui ayant le plus haut score cumulé.',
-                  'En cas d\'égalité finale : mot aux lettres mélangées à retrouver en ${rules.tiebreakDuration.inSeconds} s (jusqu\'à ${rules.maxTiebreakScrambledWords} mots). Le premier à trouver gagne.',
-                  'Si personne ne trouve : mort subite (${rules.suddenDeathDuration.inSeconds} s pour former le mot valide le plus long sur ${rules.lettersPerRound} lettres), sinon match nul.',
+                  'En cas d\'égalité finale : épreuves de ${rules.tiebreakTrialDuration.inMinutes} minutes enchaînées sur de nouveaux tirages de ${rules.lettersPerRound} lettres. Le premier mot valide soumis gagne le match.',
+                  'Tentatives illimitées pendant une épreuve (une par seconde maximum), sans pénalité. Aucun match nul : les épreuves continuent jusqu\'à un gagnant.',
                   'Jeu en réseau : au-delà de ${rules.reconnectGracePeriod.inSeconds} s hors ligne, la manche en cours est perdue ; après ${rules.maxMissedRoundsForForfeit} manches manquées, le match est perdu.',
                 ],
               ),

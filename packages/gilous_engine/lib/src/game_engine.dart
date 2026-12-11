@@ -613,6 +613,19 @@ class GameEngine {
         message: 'Mot valide : departage remporte.');
   }
 
+  /// Abandon explicite (§2 bis) : le joueur qui abandonne perd le match.
+  EngineResult forfeitMatch(String playerId) {
+    if (_status != MatchStatus.playing && _status != MatchStatus.tiebreak) {
+      return const EngineResult.rejected('Aucun match en cours.');
+    }
+    if (!_players.any((p) => p.id == playerId)) {
+      return const EngineResult.rejected('Joueur inconnu.');
+    }
+    _winnerId = _otherPlayerId(playerId);
+    _status = MatchStatus.forfeited;
+    return const EngineResult.ok(message: 'Match perdu par abandon.');
+  }
+
   void markDisconnected(String playerId, DateTime now) {
     if (!_players.any((p) => p.id == playerId)) return;
     _disconnectedSince.putIfAbsent(playerId, () => now.toUtc());
