@@ -18,26 +18,32 @@ class LocalStorageService {
     }
   }
 
-  Future<({bool sounds, bool vibrations, bool highContrast})> loadSettings() async {
+  Future<({bool sounds, bool music, double soundVolume, double musicVolume, bool vibrations, bool highContrast})> loadSettings() async {
     final p = await _prefs();
     final raw = p?.getString(_kSettingsKey);
     if (raw == null) {
-      return (sounds: true, vibrations: true, highContrast: false);
+      return (sounds: true, music: true, soundVolume: 1.0, musicVolume: 0.8, vibrations: true, highContrast: false);
     }
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       return (
         sounds: map['sounds'] as bool? ?? true,
+        music: map['music'] as bool? ?? true,
+        soundVolume: (map['soundVolume'] as num?)?.toDouble() ?? 1.0,
+        musicVolume: (map['musicVolume'] as num?)?.toDouble() ?? 0.8,
         vibrations: map['vibrations'] as bool? ?? true,
         highContrast: map['highContrast'] as bool? ?? false,
       );
     } catch (_) {
-      return (sounds: true, vibrations: true, highContrast: false);
+      return (sounds: true, music: true, soundVolume: 1.0, musicVolume: 0.8, vibrations: true, highContrast: false);
     }
   }
 
   Future<void> saveSettings({
     required bool sounds,
+    required bool music,
+    required double soundVolume,
+    required double musicVolume,
     required bool vibrations,
     required bool highContrast,
   }) async {
@@ -46,11 +52,15 @@ class LocalStorageService {
       _kSettingsKey,
       jsonEncode(<String, dynamic>{
         'sounds': sounds,
+        'music': music,
+        'soundVolume': soundVolume,
+        'musicVolume': musicVolume,
         'vibrations': vibrations,
         'highContrast': highContrast,
       }),
     );
   }
+
 
   Future<({String pseudo, int avatarId})> loadProfile() async {
     final p = await _prefs();

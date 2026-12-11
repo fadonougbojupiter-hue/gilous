@@ -21,6 +21,9 @@ void main() {
     await storage.saveProfile(pseudo: 'Zoe', avatarId: 7);
     await storage.saveSettings(
       sounds: false,
+      music: true,
+      soundVolume: 0.5,
+      musicVolume: 0.3,
       vibrations: false,
       highContrast: true,
     );
@@ -30,6 +33,9 @@ void main() {
     expect(prof.pseudo, 'Zoe');
     expect(prof.avatarId, 7);
     expect(set.sounds, isFalse);
+    expect(set.music, isTrue);
+    expect(set.soundVolume, 0.5);
+    expect(set.musicVolume, 0.3);
     expect(set.highContrast, isTrue);
 
     final engine = GameEngine(
@@ -134,4 +140,51 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  test('musicTrackForSnapshot : recherche=main, departage=tiebreak, sinon aucune', () {
+    expect(musicTrackForSnapshot(null), isNull);
+
+    MatchSnapshot snapWith(RoundPhase phase) => MatchSnapshot(
+          matchId: 'MUS-1',
+          mode: MatchMode.localPassAndPlay,
+          totalRounds: 1,
+          status: MatchStatus.playing,
+          seed: 1,
+          createdAt: DateTime.utc(2026, 12, 11),
+          rulesVersion: 'v1.1-provisional',
+          players: const <Player>[
+            Player(id: 'p1', pseudo: 'Eva'),
+            Player(id: 'p2', pseudo: 'Leo'),
+          ],
+          firstPlayerId: 'p1',
+          completedRounds: const <RoundState>[],
+          totalScores: const <String, int>{'p1': 0, 'p2': 0},
+          missedRoundsByPlayer: const <String, int>{'p1': 0, 'p2': 0},
+          currentRound: RoundState(
+            roundNumber: 1,
+            starterPlayerId: 'p1',
+            phase: phase,
+            phaseStartedAt: DateTime.utc(2026, 12, 11),
+            picks: List<LetterPick>.generate(
+              9,
+              (i) => LetterPick(
+                roundNumber: 1,
+                order: i + 1,
+                announcerId: 'p1',
+                category: LetterCategory.consonant,
+                chooserId: 'p2',
+                letter: 'A',
+                source: LetterSource.manual,
+                penalty: 0,
+              ),
+            ),
+            penaltiesByPlayer: const <String, int>{'p1': 0, 'p2': 0},
+            submissionsByPlayer: const <String, Submission>{},
+          ),
+        );
+
+    expect(musicTrackForSnapshot(snapWith(RoundPhase.searching)), 'main');
+    expect(musicTrackForSnapshot(snapWith(RoundPhase.announcing)), isNull);
+    expect(musicTrackForSnapshot(snapWith(RoundPhase.roundSummary)), isNull);
+  });
 }

@@ -20,6 +20,24 @@ class GameFlowScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(localMatchProvider.notifier);
 
+    ref.listen(localMatchProvider, (_, next) {
+      final s = ref.read(settingsProvider);
+      syncMusicForSnapshot(
+        ref.read(soundServiceProvider),
+        next?.snapshot,
+        musicEnabled: s.musicEnabled,
+        musicVolume: s.musicVolume,
+      );
+    });
+    ref.listen(settingsProvider, (_, s) {
+      syncMusicForSnapshot(
+        ref.read(soundServiceProvider),
+        ref.read(localMatchProvider)?.snapshot,
+        musicEnabled: s.musicEnabled,
+        musicVolume: s.musicVolume,
+      );
+    });
+
     if (ui == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Partie')),
@@ -194,7 +212,7 @@ class GameFlowScreen extends ConsumerWidget {
           subtitle: 'Mort subite : trouvez le mot le plus long en 60 s !',
           onTileTap: () => ref
               .read(soundServiceProvider)
-              .play(GilousSound.tile, enabled: settings.soundsEnabled),
+              .play(GilousSound.tile, enabled: settings.soundsEnabled, volume: settings.soundVolume),
           onSubmit: controller.submitLocalWord,
         );
       }
@@ -227,7 +245,7 @@ class GameFlowScreen extends ConsumerWidget {
         isBot: active.pseudo.startsWith('Bot ('),
         onTileTap: () => ref
             .read(soundServiceProvider)
-            .play(GilousSound.tile, enabled: settings.soundsEnabled),
+            .play(GilousSound.tile, enabled: settings.soundsEnabled, volume: settings.soundVolume),
         onSubmit: controller.submitLocalWord,
       );
     }

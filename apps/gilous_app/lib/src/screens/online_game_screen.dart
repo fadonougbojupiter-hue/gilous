@@ -5,6 +5,7 @@ import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_net/gilous_net.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
 import '../theme/gilous_theme.dart';
@@ -25,6 +26,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 
   @override
   void dispose() {
+    ref.read(soundServiceProvider).stopMusic();
     _tbController.dispose();
     super.dispose();
   }
@@ -34,6 +36,24 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     final ui = ref.watch(onlineMatchProvider);
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(onlineMatchProvider.notifier);
+
+    ref.listen(onlineMatchProvider, (_, next) {
+      final s = ref.read(settingsProvider);
+      syncMusicForSnapshot(
+        ref.read(soundServiceProvider),
+        next?.snapshot,
+        musicEnabled: s.musicEnabled,
+        musicVolume: s.musicVolume,
+      );
+    });
+    ref.listen(settingsProvider, (_, s) {
+      syncMusicForSnapshot(
+        ref.read(soundServiceProvider),
+        ref.read(onlineMatchProvider)?.snapshot,
+        musicEnabled: s.musicEnabled,
+        musicVolume: s.musicVolume,
+      );
+    });
 
     if (ui == null) {
       return Scaffold(

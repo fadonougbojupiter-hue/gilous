@@ -27,6 +27,28 @@ class SettingsScreen extends ConsumerWidget {
                     value: settings.soundsEnabled,
                     onChanged: notifier.toggleSounds,
                   ),
+                  if (settings.soundsEnabled)
+                    ListTile(
+                      title: const Text('Volume des sons'),
+                      subtitle: Slider(
+                        value: settings.soundVolume,
+                        onChanged: notifier.setSoundVolume,
+                      ),
+                    ),
+                  SwitchListTile(
+                    title: const Text('Musique'),
+                    subtitle: const Text('Fond musical du chrono de recherche (3 min)'),
+                    value: settings.musicEnabled,
+                    onChanged: notifier.toggleMusic,
+                  ),
+                  if (settings.musicEnabled)
+                    ListTile(
+                      title: const Text('Volume de la musique'),
+                      subtitle: Slider(
+                        value: settings.musicVolume,
+                        onChanged: notifier.setMusicVolume,
+                      ),
+                    ),
                   SwitchListTile(
                     title: const Text('Vibrations'),
                     subtitle: const Text('Retour haptique sur actions et alertes'),

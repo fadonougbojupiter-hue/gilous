@@ -24,21 +24,33 @@ final soundServiceProvider = Provider<SoundService>((ref) {
 class AppSettings {
   const AppSettings({
     this.soundsEnabled = true,
+    this.musicEnabled = true,
+    this.soundVolume = 1.0,
+    this.musicVolume = 0.8,
     this.vibrationsEnabled = true,
     this.highContrastTheme = false,
   });
 
   final bool soundsEnabled;
+  final bool musicEnabled;
+  final double soundVolume;
+  final double musicVolume;
   final bool vibrationsEnabled;
   final bool highContrastTheme;
 
   AppSettings copyWith({
     bool? soundsEnabled,
+    bool? musicEnabled,
+    double? soundVolume,
+    double? musicVolume,
     bool? vibrationsEnabled,
     bool? highContrastTheme,
   }) =>
       AppSettings(
         soundsEnabled: soundsEnabled ?? this.soundsEnabled,
+        musicEnabled: musicEnabled ?? this.musicEnabled,
+        soundVolume: soundVolume ?? this.soundVolume,
+        musicVolume: musicVolume ?? this.musicVolume,
         vibrationsEnabled: vibrationsEnabled ?? this.vibrationsEnabled,
         highContrastTheme: highContrastTheme ?? this.highContrastTheme,
       );
@@ -55,6 +67,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     final loaded = await _storage.loadSettings();
     state = AppSettings(
       soundsEnabled: loaded.sounds,
+      musicEnabled: loaded.music,
+      soundVolume: loaded.soundVolume,
+      musicVolume: loaded.musicVolume,
       vibrationsEnabled: loaded.vibrations,
       highContrastTheme: loaded.highContrast,
     );
@@ -62,6 +77,21 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
 
   void toggleSounds(bool v) {
     state = state.copyWith(soundsEnabled: v);
+    _save();
+  }
+
+  void toggleMusic(bool v) {
+    state = state.copyWith(musicEnabled: v);
+    _save();
+  }
+
+  void setSoundVolume(double v) {
+    state = state.copyWith(soundVolume: v.clamp(0.0, 1.0));
+    _save();
+  }
+
+  void setMusicVolume(double v) {
+    state = state.copyWith(musicVolume: v.clamp(0.0, 1.0));
     _save();
   }
 
@@ -78,6 +108,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   void _save() {
     _storage.saveSettings(
       sounds: state.soundsEnabled,
+      music: state.musicEnabled,
+      soundVolume: state.soundVolume,
+      musicVolume: state.musicVolume,
       vibrations: state.vibrationsEnabled,
       highContrast: state.highContrastTheme,
     );
@@ -236,8 +269,12 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   bool _vsBot = false;
 
   void _playSound(GilousSound sound) {
-    final enabled = _ref.read(settingsProvider).soundsEnabled;
-    _ref.read(soundServiceProvider).play(sound, enabled: enabled);
+    final settings = _ref.read(settingsProvider);
+    _ref.read(soundServiceProvider).play(
+          sound,
+          enabled: settings.soundsEnabled,
+          volume: settings.soundVolume,
+        );
   }
 
   void startLocalMatch({

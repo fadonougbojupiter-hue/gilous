@@ -115,6 +115,12 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
     - Encarts d'aide + modale `(?)` sur `SetupMatchScreen` (Créer & Rejoindre) expliquant la connexion **Wi-Fi local** (même réseau, QR code, autorisation réseau local iOS, limite navigateur hôte) et **Bluetooth LE** (détection, liste des hôtes, compatibilité Chrome/Edge invité vs Safari/iOS Web).
     - Couvert par `apps/gilous_app/test/rules_and_help_test.dart` (2 nouveaux tests) + stabilisation départage de `bot_flow_test.dart`.
     - APK release `--split-per-abi` regénérés avec ces écrans : **`app-arm64-v8a-release.apk`** (`25,6 Mo`), **`app-armeabi-v7a-release.apk`** (`21,8 Mo`), **`app-x86_64-release.apk`** (`27,8 Mo`).
+  - **Identité sonore Phase 16 (livré le 11/12/2026, reprise Cline→Kilo)** :
+    - Script reproductible `tools/build_audio/gen_audio.py` : 11 sons courts WAV (22050 Hz) + 2 musiques 180 s (6000 Hz, principale/départage) dans `apps/gilous_app/assets/audio/`, **4,6 Mio au total (< 5 Mo vérifié)** ; les 13 fichiers sont présents dans l'APK (`assets/flutter_assets/assets/audio/...`).
+    - `SoundService` terminé : SFX via `GilousSound` (volume séparé), `playMusic`/`stopMusic` en boucle avec garde même-piste (volume seul si piste inchangée) ; sélection par `musicTrackForSnapshot` (recherche→`main`, départage→`tiebreak`, sinon arrêt) appliquée par `ref.listen` dans `GameFlowScreen` (local/bot) et `OnlineGameScreen` (Internet/Wi-Fi/BLE), arrêt à la sortie d'écran.
+    - Réglages : `AppSettings.musicEnabled/soundVolume/musicVolume` (défauts vrai/1.0/0.8) persistés par `LocalStorageService` (migration douce des anciens réglages), interrupteur Musique + curseurs de volume dans `Paramètres` ; moteur `gilous_engine` inchangé.
+    - Tests : `persistence_test.dart` étendu (aller-retour musique/volumes + sélection de piste) et parcours `widget_test.dart` verts ; analyse sans erreur sur les fichiers modifiés.
+    - **APK final** : `flutter build apk --release` réussi → **`apps/gilous_app/build/app/outputs/flutter-apk/app-release.apk` (74,4 Mo, universel)** — préférer un `--split-per-abi` (~25,6 Mo arm64) pour la diffusion.
 
 ### Lot E1 — Corrections critiques v2.0 (Phases 9 à 12)
 - [x] **Phase 9 : Audit du code existant (v1.4 -> v2.0, 11/12/2026)**
