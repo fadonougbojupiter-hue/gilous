@@ -21,6 +21,17 @@ const Set<String> _sampleDict = <String>{
   'VOITURE',
   'CARTABLE',
   'ORDINATEU', // 9 lettres
+  // Mots courts frequents (garde-fou de tirage departage v2 atteignable).
+  'UNE',
+  'EST',
+  'LES',
+  'DES',
+  'SUR',
+  'PAS',
+  'PAR',
+  'MER',
+  'SOL',
+  'RUE',
 };
 
 const List<String> _tiebreakPool = <String>[
@@ -83,6 +94,74 @@ void _completeNineLetters(
     );
     t = t.add(const Duration(seconds: 1));
   }
+}
+
+/// Regles de test v2 : garde-fou de tirage abaisse a 1 mot valide car le
+/// dictionnaire mock est minuscule (le garde-fou >= 5 est teste separement
+/// avec un dictionnaire combinatoire, Phase 13).
+RulesConfig _testRules({int tiebreakMinValidWords = 1}) => RulesConfig(
+      rulesVersion: 'test-v2',
+      lettersPerRound: 9,
+      letterPickDuration: const Duration(seconds: 20),
+      wrongCategoryPenalty: -3,
+      searchDuration: const Duration(minutes: 3),
+      pointsPerLetter: 1,
+      nineLetterWordPoints: 18,
+      allowedRoundCounts: const <int>[1, 3, 5, 7],
+      tiebreakDuration: const Duration(seconds: 30),
+      maxTiebreakScrambledWords: 3,
+      suddenDeathDuration: const Duration(seconds: 60),
+      tiebreakWordMinLength: 6,
+      tiebreakWordMaxLength: 9,
+      tiebreakTrialDuration: const Duration(minutes: 3),
+      tiebreakMinValidWords: tiebreakMinValidWords,
+      tiebreakDrawMinWordLength: 3,
+      tiebreakAttemptInterval: const Duration(seconds: 1),
+      tiebreakMaxInactiveTrials: 3,
+      reconnectGracePeriod: const Duration(seconds: 60),
+      maxMissedRoundsForForfeit: 2,
+      suddenDeathVowelCount: 4,
+    );
+
+final DateTime _t0 = DateTime.utc(2026, 1, 1, 12, 0, 0);
+
+/// Moteur en egalite 4-4 apres 1 manche : departage v2 demarre.
+GameEngine _engineEgalite({
+  int seed = 5,
+  FrenchDictionary? dictionary,
+  RulesConfig? rules,
+  bool Function(String)? lookup,
+}) {
+  final engine = GameEngine(
+    matchId: 'TBV2',
+    mode: MatchMode.internet,
+    totalRounds: 1,
+    wordExists: lookup ?? _lookup,
+    dictionary: dictionary ?? _MockDictionary(),
+    rules: rules ?? _testRules(),
+    seed: seed,
+  );
+  engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
+  engine.addPlayer(const Player(id: 'p2', pseudo: 'Bob'));
+  engine.startMatch(_t0);
+  _completeNineLetters(
+    engine,
+    ['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'],
+    _t0,
+  );
+  final searchStart = engine.currentRound!.phaseStartedAt;
+  engine.submitWord('p1', 'CHAT', searchStart);
+  engine.submitWord('p2', 'CHAT', searchStart);
+  engine.advanceFromRoundSummary(searchStart);
+  return engine;
+}
+
+/// Premier mot du mock (>= 3 lettres) formable avec les lettres donnees.
+String? _motValidePour(List<String> letters) {
+  for (final w in _sampleDict) {
+    if (w.length >= 3 && WordNormalizer.canFormWord(w, letters)) return w;
+  }
+  return null;
 }
 
 void main() {
@@ -259,91 +338,147 @@ void main() {
       expect(engine.winnerId, 'p1');
     });
 
-    test('departage egalite : mot melange puis mort subite (A5, A6)', () {
-      final engine = GameEngine(
-        matchId: 'TB1',
-        mode: MatchMode.internet,
-        totalRounds: 1,
-        wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
-        dictionary: _MockDictionary(),
-        seed: 5,
-      );
-      engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
-      engine.addPlayer(const Player(id: 'p2', pseudo: 'Bob'));
-      engine.startMatch(t0);
-
-      _completeNineLetters(
-        engine,
-        ['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'],
-        t0,
-      );
-      final searchStart = engine.currentRound!.phaseStartedAt;
-      engine.submitWord('p1', 'CHAT', searchStart); // 4 pts
-      engine.submitWord('p2', 'CHAT', searchStart); // 4 pts
-      engine.advanceFromRoundSummary(searchStart);
-
+    test('departage v2 : epreuves de 3 min enchainees, nouveau tirage (§2)', () {
+      final engine = _engineEgalite(seed: 5);
       expect(engine.status, MatchStatus.tiebreak);
-      expect(engine.tiebreak!.stage, TiebreakStage.scrambledWord);
-      expect(engine.tiebreak!.attemptNumber, 1);
+      final tb1 = engine.tiebreak!;
+      expect(tb1.trials, hasLength(1));
+      expect(tb1.currentTrial!.number, 1);
+      expect(tb1.currentTrial!.letters, hasLength(9));
+      final vowelCount = tb1.currentTrial!.letters
+          .where(RulesConfig.isVowel)
+          .length;
+      expect(vowelCount, inInclusiveRange(3, 5));
 
-      // Vue client masque targetWord.
-      expect(
-        engine.snapshot(viewerPlayerId: 'p1').tiebreak!.targetWord,
-        isNull,
-      );
+      final start = tb1.currentTrial!.startedAt;
+      engine.tick(start.add(const Duration(minutes: 3, seconds: 1)));
+      final tb2 = engine.tiebreak!;
+      expect(tb2.trials, hasLength(2));
+      expect(tb2.currentTrial!.number, 2);
+      expect(tb2.trials[0].endedAt, isNotNull);
+      expect(tb2.currentTrial!.letters, hasLength(9));
 
-      // 3 mots de 30s sans reponse -> passage en mort subite (60s).
-      var tbTime = engine.tiebreak!.startedAt;
-      tbTime = tbTime.add(const Duration(seconds: 30));
-      engine.tick(tbTime);
-      expect(engine.tiebreak!.attemptNumber, 2);
-
-      tbTime = tbTime.add(const Duration(seconds: 30));
-      engine.tick(tbTime);
-      expect(engine.tiebreak!.attemptNumber, 3);
-
-      tbTime = tbTime.add(const Duration(seconds: 30));
-      engine.tick(tbTime);
-      expect(engine.tiebreak!.stage, TiebreakStage.suddenDeath);
-      expect(engine.tiebreak!.scrambledLetters.length, 9);
-
-      // En mort subite, test d'egalite (aucun mot valide) -> match nul.
-      tbTime = tbTime.add(const Duration(seconds: 60));
-      engine.tick(tbTime);
-      expect(engine.status, MatchStatus.finished);
-      expect(engine.isDraw, isTrue);
-      expect(engine.winnerId, isNull);
+      // Une tentative invalide dans l'epreuve 2 garde le departage actif.
+      final t2 = tb2.currentTrial!.startedAt;
+      expect(engine.submitTiebreak('p1', 'ZZZZZ', t2).accepted, isTrue);
+      engine.tick(t2.add(const Duration(minutes: 3, seconds: 1)));
+      expect(engine.tiebreak!.currentTrial!.number, 3);
+      expect(engine.status, MatchStatus.tiebreak);
     });
 
-    test('departage : le premier qui trouve le mot melange gagne', () {
-      final engine = GameEngine(
-        matchId: 'TB2',
-        mode: MatchMode.internet,
-        totalRounds: 1,
-        wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
-        dictionary: _MockDictionary(),
-        seed: 9,
-      );
-      engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
-      engine.addPlayer(const Player(id: 'p2', pseudo: 'Bob'));
-      engine.startMatch(t0);
-      _completeNineLetters(
-        engine,
-        ['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'],
-        t0,
-      );
-      final s = engine.currentRound!.phaseStartedAt;
-      engine.submitWord('p1', 'INEXISTANT', s); // 0 pt
-      engine.submitWord('p2', '', s); // 0 pt
-      engine.advanceFromRoundSummary(s);
-
+    test('departage v2 : premier mot valide gagne, cadence 1/s (A13)', () {
+      final engine = _engineEgalite(seed: 9);
       expect(engine.status, MatchStatus.tiebreak);
-      final answer = engine.tiebreak!.targetWord!;
-      engine.submitTiebreak('p2', answer.toLowerCase(), s.add(const Duration(seconds: 4)));
+      final start = engine.tiebreak!.currentTrial!.startedAt;
+      final letters = engine.tiebreak!.currentTrial!.letters;
+      final mot = _motValidePour(letters)!;
+
+      // Tentative invalide : acceptee, aucune penalite, match continue.
+      final invalide = engine.submitTiebreak('p1', 'ZZZZZ', start);
+      expect(invalide.accepted, isTrue);
+      expect(engine.status, MatchStatus.tiebreak);
+      expect(engine.tiebreak!.winnerId, isNull);
+
+      // Cadence : 2e tentative du meme joueur < 1 s plus tard -> rejetee.
+      final tropRapide = engine.submitTiebreak(
+        'p1',
+        mot,
+        start.add(const Duration(milliseconds: 500)),
+      );
+      expect(tropRapide.accepted, isFalse);
+      expect(engine.status, MatchStatus.tiebreak);
+
+      // Mot valide apres la cadence : p1 remporte le departage donc le match.
+      final gagne = engine.submitTiebreak(
+        'p1',
+        mot.toLowerCase(),
+        start.add(const Duration(seconds: 1)),
+      );
+      expect(gagne.accepted, isTrue);
       expect(engine.status, MatchStatus.finished);
-      expect(engine.winnerId, 'p2');
+      expect(engine.winnerId, 'p1');
+      expect(engine.isDraw, isFalse);
+      expect(engine.tiebreak!.outcome, TiebreakOutcome.winner);
+      expect(engine.tiebreak!.currentTrial!.winnerId, 'p1');
+    });
+
+    test('departage v2 : inactivite 3 epreuves -> interrompu (A13)', () {
+      final engine = _engineEgalite(seed: 11);
+      var debut = engine.tiebreak!.currentTrial!.startedAt;
+      for (var i = 0; i < 3; i++) {
+        debut = debut.add(const Duration(minutes: 3, seconds: 1));
+        engine.tick(debut);
+      }
+      expect(engine.status, MatchStatus.finished);
+      expect(engine.winnerId, isNull);
+      expect(engine.isDraw, isFalse);
+      expect(engine.tiebreak!.outcome,
+          TiebreakOutcome.interruptedInactivity);
+      expect(engine.tiebreak!.trials, hasLength(3));
+    });
+
+    test('departage v2 : deux absents > 60 s -> interrompu (§2 bis)', () {
+      final engine = _engineEgalite(seed: 13);
+      final start = engine.tiebreak!.currentTrial!.startedAt;
+      engine.markDisconnected('p1', start);
+      engine.markDisconnected('p2', start);
+      engine.tick(start.add(const Duration(seconds: 60)));
+      expect(engine.status, MatchStatus.finished);
+      expect(engine.winnerId, isNull);
+      expect(engine.isDraw, isFalse);
+      expect(engine.tiebreak!.outcome,
+          TiebreakOutcome.interruptedDisconnect);
+    });
+
+    test('departage v2 : un seul absent > 60 s -> forfait, autre gagne', () {
+      final engine = _engineEgalite(seed: 15);
+      final start = engine.tiebreak!.currentTrial!.startedAt;
+      engine.markDisconnected('p2', start);
+      engine.tick(start.add(const Duration(seconds: 60)));
+      expect(engine.status, MatchStatus.forfeited);
+      expect(engine.winnerId, 'p1');
+    });
+
+    test('departage v2 : tentatives adverses masquees dans le snapshot', () {
+      final engine = _engineEgalite(seed: 17);
+      final start = engine.tiebreak!.currentTrial!.startedAt;
+      engine.submitTiebreak('p2', 'ZZZZZ', start);
+      engine.submitTiebreak('p1', 'YYYYY', start);
+
+      final vueP1 = engine.snapshot(viewerPlayerId: 'p1').tiebreak!;
+      final attemptsP1 = vueP1.currentTrial!.attempts;
+      final attemptP2 = attemptsP1.firstWhere((a) => a.playerId == 'p2');
+      expect(attemptP2.rawWord, '');
+      expect(attemptP2.normalizedWord, isNull);
+      final attemptP1 = attemptsP1.firstWhere((a) => a.playerId == 'p1');
+      expect(attemptP1.rawWord, 'YYYYY');
+
+      // Les lettres restent visibles des deux cotes.
+      expect(vueP1.currentTrial!.letters,
+          engine.snapshot(viewerPlayerId: 'p2').tiebreak!.currentTrial!.letters);
+    });
+
+    test('departage v2 : garde-fou A13 au moins 5 mots valides au tirage', () {
+      const alphabetTest = ['A', 'E', 'I', 'L', 'O', 'S', 'T'];
+      final mots = <String>{
+        for (final a in alphabetTest)
+          for (final b in alphabetTest)
+            for (final c in alphabetTest) '$a$b$c',
+      };
+      final dict = FrenchDictionary.fromData(
+        wordsWithDisplay: {for (final w in mots) w: w},
+        tiebreakWords: const <String>[],
+      );
+      final engine = _engineEgalite(
+        seed: 19,
+        dictionary: dict,
+        rules: _testRules(tiebreakMinValidWords: 5),
+        lookup: mots.contains,
+      );
+      expect(engine.status, MatchStatus.tiebreak);
+      final letters = engine.tiebreak!.currentTrial!.letters;
+      expect(dict.countFormableWords(letters, minLength: 3),
+          greaterThanOrEqualTo(5));
     });
 
     test('deconnexion > 60s : manche perdue puis match forfait apres 2 manches (A9)', () {
@@ -428,6 +563,7 @@ void main() {
           wordExists: _lookup,
           pickTiebreakWord: _pickTiebreak,
           dictionary: _MockDictionary(),
+          rules: _testRules(),
           seed: rng.nextInt(1 << 20),
           createdAt: now,
         );
@@ -439,7 +575,7 @@ void main() {
         while (engine.status == MatchStatus.playing ||
             engine.status == MatchStatus.tiebreak) {
           guard++;
-          expect(guard, lessThan(500), reason: 'Boucle infinie detectee match $m');
+          expect(guard, lessThan(5000), reason: 'Boucle infinie detectee match $m');
 
           if (engine.status == MatchStatus.playing) {
             final r = engine.currentRound!;
@@ -499,38 +635,44 @@ void main() {
                 expect(engine.advanceFromRoundSummary(now).accepted, isTrue);
             }
           } else if (engine.status == MatchStatus.tiebreak) {
+            // Departage v2 : tentatives verifiees une a une (cadence 1/s),
+            // epreuves de 3 min enchainees, premier mot valide gagne.
             final tb = engine.tiebreak!;
-            if (tb.stage == TiebreakStage.scrambledWord) {
-              if (rng.nextInt(3) == 0 && tb.targetWord != null) {
-                final solver = rng.nextBool() ? 'p1' : 'p2';
-                engine.submitTiebreak(solver, tb.targetWord!, now);
-              } else {
-                now = now.add(const Duration(seconds: 31));
-                engine.tick(now);
+            final mot = _motValidePour(tb.currentTrial!.letters);
+            final roll = rng.nextInt(10);
+            if (roll < 7 && mot != null) {
+              final solver = rng.nextBool() ? 'p1' : 'p2';
+              engine.submitTiebreak(solver, mot, now);
+              if (engine.status == MatchStatus.tiebreak) {
+                now = now.add(const Duration(seconds: 2));
+              }
+            } else if (roll < 9) {
+              engine.submitTiebreak(
+                rng.nextBool() ? 'p1' : 'p2',
+                'XYZ',
+                now,
+              );
+              if (engine.status == MatchStatus.tiebreak) {
+                now = now.add(const Duration(seconds: 2));
               }
             } else {
-              for (final pid in ['p1', 'p2']) {
-                if (!tb.suddenDeathSubmissions.containsKey(pid) &&
-                    rng.nextBool()) {
-                  engine.submitTiebreak(
-                    pid,
-                    dictWords[rng.nextInt(dictWords.length)],
-                    now,
-                  );
-                }
-              }
-              if (engine.status == MatchStatus.tiebreak) {
-                now = now.add(const Duration(seconds: 61));
-                engine.tick(now);
-              }
+              now = now.add(const Duration(minutes: 3, seconds: 1));
+              engine.tick(now);
             }
           }
         }
 
         expect(engine.status, MatchStatus.finished);
-        expect(engine.isDraw || engine.winnerId != null, isTrue);
-        if (engine.isDraw) {
-          expect(engine.winnerId, isNull);
+        // v2.0 (§2) : aucun match nul, meme en cas d'interruption.
+        expect(engine.isDraw, isFalse,
+            reason: 'Match nul interdit en v2.0 (match $m)');
+        final outcome = engine.tiebreak?.outcome;
+        if (outcome == null || outcome == TiebreakOutcome.winner) {
+          expect(engine.winnerId, isNotNull,
+              reason: 'Gagnant requis hors interruption (match $m)');
+        } else {
+          expect(engine.winnerId, isNull,
+              reason: 'Interrompu sans gagnant (match $m)');
         }
       }
     });

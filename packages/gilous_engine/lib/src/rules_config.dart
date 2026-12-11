@@ -15,14 +15,20 @@ class RulesConfig {
     required this.suddenDeathDuration,
     required this.tiebreakWordMinLength,
     required this.tiebreakWordMaxLength,
+    required this.tiebreakTrialDuration,
+    required this.tiebreakMinValidWords,
+    required this.tiebreakDrawMinWordLength,
+    required this.tiebreakAttemptInterval,
+    required this.tiebreakMaxInactiveTrials,
     required this.reconnectGracePeriod,
     required this.maxMissedRoundsForForfeit,
     required this.suddenDeathVowelCount,
   });
 
   /// Valeurs provisoires de l'Annexe A (en attente d'arbitrage proprietaire).
+  /// Departage v2.0 (CdC §2 et §2 bis) : epreuves de 3 minutes enchainees.
   const RulesConfig.provisional()
-      : rulesVersion = 'v1.1-provisional',
+      : rulesVersion = 'v2.0-provisional',
         lettersPerRound = 9,
         letterPickDuration = const Duration(seconds: 20),
         wrongCategoryPenalty = -3,
@@ -35,6 +41,11 @@ class RulesConfig {
         suddenDeathDuration = const Duration(seconds: 60),
         tiebreakWordMinLength = 6,
         tiebreakWordMaxLength = 9,
+        tiebreakTrialDuration = const Duration(minutes: 3),
+        tiebreakMinValidWords = 5,
+        tiebreakDrawMinWordLength = 3,
+        tiebreakAttemptInterval = const Duration(seconds: 1),
+        tiebreakMaxInactiveTrials = 3,
         reconnectGracePeriod = const Duration(seconds: 60),
         maxMissedRoundsForForfeit = 2,
         suddenDeathVowelCount = 4;
@@ -66,6 +77,12 @@ class RulesConfig {
   final Duration reconnectGracePeriod; // A9: 60 s
   final int maxMissedRoundsForForfeit; // A9: 2 manches
   final int suddenDeathVowelCount; // A6: equilibre 4 voyelles + 5 consonnes
+  // Departage v2.0 (CdC §2, §2 bis, A13) :
+  final Duration tiebreakTrialDuration; // §2 : epreuve de 3 minutes
+  final int tiebreakMinValidWords; // A13 : garde-fou du tirage (>= 5 mots)
+  final int tiebreakDrawMinWordLength; // A13 : mots valides de 3 lettres ou plus
+  final Duration tiebreakAttemptInterval; // A13 : cadence 1 tentative/s/joueur
+  final int tiebreakMaxInactiveTrials; // A13 : 3 epreuves sans interaction
 
   static bool isAsciiLetter(String ch) {
     if (ch.length != 1) return false;

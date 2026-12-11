@@ -38,7 +38,7 @@ class GameEngine {
     required this.mode,
     required int totalRounds,
     required this.wordExists,
-    required this.pickTiebreakWord,
+    this.pickTiebreakWord,
     required this.dictionary,
     this.rules = const RulesConfig.provisional(),
     int? seed,
@@ -55,7 +55,7 @@ class GameEngine {
   GameEngine.fromSnapshot({
     required MatchSnapshot snapshot,
     required this.wordExists,
-    required this.pickTiebreakWord,
+    this.pickTiebreakWord,
     required this.dictionary,
     this.rules = const RulesConfig.provisional(),
   })  : matchId = snapshot.matchId,
@@ -78,9 +78,6 @@ class GameEngine {
       // Nothing extra needed, scores already in _totalScores.
       assert(r.roundNumber > 0);
     }
-    if (_tiebreak?.targetWord != null) {
-      _usedTiebreakWords.add(_tiebreak!.targetWord!);
-    }
   }
 
   static int _validateRounds(int rounds, RulesConfig rules) {
@@ -101,7 +98,7 @@ class GameEngine {
   final DateTime createdAt;
   final RulesConfig rules;
   final WordLookup wordExists;
-  final TiebreakWordPicker pickTiebreakWord;
+  final TiebreakWordPicker? pickTiebreakWord; // Compat : inutilise depuis le departage v2
   final FrenchDictionary dictionary;
 
   late Random _rng;
@@ -110,7 +107,7 @@ class GameEngine {
   final Map<String, int> _totalScores = <String, int>{};
   final Map<String, int> _missedRounds = <String, int>{};
   final Map<String, DateTime> _disconnectedSince = <String, DateTime>{};
-  final Set<String> _usedTiebreakWords = <String>{};
+  final Map<String, DateTime> _tbLastAttemptAt = <String, DateTime>{};
 
   MatchStatus _status = MatchStatus.waiting;
   String? _firstPlayerId;
@@ -474,67 +471,90 @@ class GameEngine {
       _status = MatchStatus.finished;
       _winnerId = p2;
     } else {
-      // Egalite en fin de match -> departage (Annexe A5).
+      // Egalite en fin de match -> departage v2 (§2, A5).
       _status = MatchStatus.tiebreak;
-      _startScrambledTiebreak(attemptNumber: 1, now: utcNow);
+      _startTiebreak(utcNow);
     }
     return const EngineResult.ok();
   }
 
-  void _startScrambledTiebreak({
-    required int attemptNumber,
-    required DateTime now,
-  }) {
-    final target = pickTiebreakWord(
-      _rng,
-      minLength: rules.tiebreakWordMinLength,
-      maxLength: rules.tiebreakWordMaxLength,
-      exclude: _usedTiebreakWords,
-    );
-    if (target == null) {
-      _startSuddenDeath(now);
-      return;
+  // --- Departage v2 (CdC §2, §2 bis, A13) ---
+
+  /// Frequences relatives des lettres en francais (tirage pondere, §2 bis).
+  static const Map<String, int> _letterFrequencies = <String, int>{
+    'E': 12, 'A': 8, 'I': 7, 'S': 7, 'N': 7, 'R': 7, 'T': 6, 'O': 6,
+    'L': 5, 'U': 5, 'D': 4, 'C': 3, 'M': 3, 'P': 3, 'V': 2,
+    'F': 1, 'G': 1, 'H': 1, 'B': 1, 'W': 1, 'Y': 1, 'K': 1, 'X': 1,
+    'J': 1, 'Q': 1, 'Z': 1,
+  };
+
+  String _drawWeightedLetter(List<String> pool) {
+    var total = 0;
+    for (final l in pool) {
+      total += _letterFrequencies[l] ?? 1;
     }
-    _usedTiebreakWords.add(target);
-    final letters = target.split('');
-    // Melange garanti different du mot cible si possible.
-    if (letters.toSet().length > 1) {
-      for (var tries = 0; tries < 10; tries++) {
-        letters.shuffle(_rng);
-        if (letters.join() != target) break;
+    var roll = _rng.nextInt(total);
+    for (final l in pool) {
+      roll -= _letterFrequencies[l] ?? 1;
+      if (roll < 0) return l;
+    }
+    return pool.last;
+  }
+
+  /// Nouveau tirage automatique (§2 bis) : 9 lettres ponderées par la
+  /// frequence francaise, 3 a 5 voyelles, garde-fou A13 (au moins
+  /// [RulesConfig.tiebreakMinValidWords] mots valides d'au moins
+  /// [RulesConfig.tiebreakDrawMinWordLength] lettres). Borne anti-boucle
+  /// infinie avec un dictionnaire de test minuscule (DECISIONS Phase 13).
+  List<String> _drawTiebreakLetters() {
+    const alphabet = <String>[
+      ...RulesConfig.vowelList,
+      ...RulesConfig.consonantList,
+    ];
+    var letters = <String>[];
+    for (var guard = 0; guard < 10000; guard++) {
+      letters = <String>[
+        for (var i = 0; i < rules.lettersPerRound; i++)
+          _drawWeightedLetter(alphabet),
+      ];
+      var vowelCount2 = letters.where(RulesConfig.isVowel).length;
+      while (vowelCount2 < 3) {
+        final idx = letters.indexWhere(RulesConfig.isConsonant);
+        letters[idx] = _drawWeightedLetter(RulesConfig.vowelList);
+        vowelCount2++;
+      }
+      while (vowelCount2 > 5) {
+        final idx = letters.indexWhere(RulesConfig.isVowel);
+        letters[idx] = _drawWeightedLetter(RulesConfig.consonantList);
+        vowelCount2--;
+      }
+      letters.shuffle(_rng);
+      if (dictionary.countFormableWords(
+            letters,
+            minLength: rules.tiebreakDrawMinWordLength,
+          ) >=
+          rules.tiebreakMinValidWords) {
+        return letters;
       }
     }
+    return letters;
+  }
+
+  void _startTiebreak(DateTime now) {
     _tiebreak = TiebreakState(
-      stage: TiebreakStage.scrambledWord,
-      attemptNumber: attemptNumber,
-      scrambledLetters: letters,
-      startedAt: now,
-      targetWord: target,
+      trials: <TiebreakTrial>[
+        TiebreakTrial(
+          number: 1,
+          letters: _drawTiebreakLetters(),
+          startedAt: now,
+        ),
+      ],
     );
   }
 
-  void _startSuddenDeath(DateTime now) {
-    final letters = <String>[];
-    for (var i = 0; i < rules.suddenDeathVowelCount; i++) {
-      letters.add(
-        RulesConfig.vowelList[_rng.nextInt(RulesConfig.vowelList.length)],
-      );
-    }
-    while (letters.length < rules.lettersPerRound) {
-      letters.add(
-        RulesConfig
-            .consonantList[_rng.nextInt(RulesConfig.consonantList.length)],
-      );
-    }
-    letters.shuffle(_rng);
-    _tiebreak = TiebreakState(
-      stage: TiebreakStage.suddenDeath,
-      attemptNumber: 1,
-      scrambledLetters: letters,
-      startedAt: now,
-    );
-  }
-
+  /// Tentative de departage v2 (§2 bis) : vérifiée aussitôt par l'arbitre,
+  /// retour visible, aucune pénalité si invalide, cadence d'1/s/joueur
+  /// (A13). Le premier mot valide reçu remporte le départage donc le match.
   EngineResult submitTiebreak(String playerId, String rawWord, DateTime now) {
     final tb = _tiebreak;
     if (_status != MatchStatus.tiebreak || tb == null) {
@@ -543,83 +563,54 @@ class GameEngine {
     if (!_players.any((p) => p.id == playerId)) {
       return const EngineResult.rejected('Joueur inconnu.');
     }
+    final trial = tb.currentTrial;
+    if (trial == null) {
+      return const EngineResult.rejected('Aucune epreuve en cours.');
+    }
     final utcNow = now.toUtc();
-
-    if (tb.stage == TiebreakStage.scrambledWord) {
-      final normalized = WordNormalizer.normalizeStrict(rawWord);
-      if (normalized != null && normalized == tb.targetWord) {
-        _tiebreak = TiebreakState(
-          stage: tb.stage,
-          attemptNumber: tb.attemptNumber,
-          scrambledLetters: tb.scrambledLetters,
-          startedAt: tb.startedAt,
-          targetWord: tb.targetWord,
-          winnerId: playerId,
-        );
-        _winnerId = playerId;
-        _status = MatchStatus.finished;
-        return const EngineResult.ok(message: 'Mot de departage trouve.');
-      }
-      return const EngineResult.ok(message: 'Mot incorrect, continuez.');
+    final lastAttempt = _tbLastAttemptAt[playerId];
+    if (lastAttempt != null &&
+        utcNow.difference(lastAttempt) < rules.tiebreakAttemptInterval) {
+      return const EngineResult.rejected(
+          'Trop rapide : une tentative par seconde maximum.');
     }
+    _tbLastAttemptAt[playerId] = utcNow;
 
-    // Mort subite (Annexe A6) : une soumission par joueur, plus long mot valide gagne.
-    if (tb.suddenDeathSubmissions.containsKey(playerId)) {
-      return const EngineResult.rejected('Soumission deja enregistree.');
-    }
     final sub = _evaluateSubmission(
       roundNumber: totalRounds + 1,
       playerId: playerId,
       rawWord: rawWord,
-      availableLetters: tb.scrambledLetters,
+      availableLetters: trial.letters,
       submittedAt: utcNow,
     );
-    final subs = Map<String, Submission>.from(tb.suddenDeathSubmissions)
-      ..[playerId] = sub;
-    _tiebreak = TiebreakState(
-      stage: tb.stage,
-      attemptNumber: tb.attemptNumber,
-      scrambledLetters: tb.scrambledLetters,
-      startedAt: tb.startedAt,
-      suddenDeathSubmissions: subs,
-    );
-    if (subs.length == _players.length) {
-      _resolveSuddenDeath();
+    final attempts = List<TiebreakAttempt>.from(trial.attempts)
+      ..add(TiebreakAttempt(
+        playerId: playerId,
+        rawWord: sub.rawWord,
+        normalizedWord: sub.normalizedWord,
+        valid: sub.valid,
+        submittedAt: utcNow,
+      ));
+    final trials = List<TiebreakTrial>.from(tb.trials);
+    if (!sub.valid) {
+      trials[trials.length - 1] = trial.copyWith(attempts: attempts);
+      _tiebreak = TiebreakState(trials: trials);
+      return const EngineResult.ok(message: 'Mot non valide, continuez.');
     }
-    return const EngineResult.ok();
-  }
-
-  void _resolveSuddenDeath() {
-    final tb = _tiebreak;
-    if (tb == null || tb.stage != TiebreakStage.suddenDeath) return;
-    final p1 = _players[0].id;
-    final p2 = _players[1].id;
-    final s1 = tb.suddenDeathSubmissions[p1];
-    final s2 = tb.suddenDeathSubmissions[p2];
-    final len1 = (s1 != null && s1.valid) ? (s1.normalizedWord?.length ?? 0) : 0;
-    final len2 = (s2 != null && s2.valid) ? (s2.normalizedWord?.length ?? 0) : 0;
-
-    String? winner;
-    bool draw = false;
-    if (len1 > len2) {
-      winner = p1;
-    } else if (len2 > len1) {
-      winner = p2;
-    } else {
-      draw = true;
-    }
-
-    _tiebreak = TiebreakState(
-      stage: tb.stage,
-      attemptNumber: tb.attemptNumber,
-      scrambledLetters: tb.scrambledLetters,
-      startedAt: tb.startedAt,
-      suddenDeathSubmissions: tb.suddenDeathSubmissions,
-      winnerId: winner,
+    trials[trials.length - 1] = trial.copyWith(
+      attempts: attempts,
+      endedAt: utcNow,
+      winnerId: playerId,
     );
-    _winnerId = winner;
-    _isDraw = draw;
+    _tiebreak = TiebreakState(
+      trials: trials,
+      winnerId: playerId,
+      outcome: TiebreakOutcome.winner,
+    );
+    _winnerId = playerId;
     _status = MatchStatus.finished;
+    return const EngineResult.ok(
+        message: 'Mot valide : departage remporte.');
   }
 
   void markDisconnected(String playerId, DateTime now) {
@@ -636,6 +627,23 @@ class GameEngine {
     final utcNow = now.toUtc();
 
     // 1. Delai de reconnexion (Annexe A9 : 60 s -> manche perdue, 2 manches -> forfait match).
+    // Departage v2 (§2 bis) : si les DEUX joueurs sont absents plus de 60 s,
+    // le match est interrompu (ni victoire ni nul) plutôt que forfait.
+    if (_status == MatchStatus.tiebreak &&
+        _tiebreak != null &&
+        _players.length == 2 &&
+        _players.every((p) {
+          final since = _disconnectedSince[p.id];
+          return since != null &&
+              utcNow.difference(since) >= rules.reconnectGracePeriod;
+        })) {
+      _tiebreak = TiebreakState(
+        trials: _tiebreak!.trials,
+        outcome: TiebreakOutcome.interruptedDisconnect,
+      );
+      _status = MatchStatus.finished;
+      return;
+    }
     if (_status == MatchStatus.playing || _status == MatchStatus.tiebreak) {
       for (final p in _players) {
         final since = _disconnectedSince[p.id];
@@ -676,23 +684,39 @@ class GameEngine {
       }
     }
 
-    // 3. Chronometres de departage (Annexe A6).
+    // 3. Epreuves de departage v2 (§2) : 3 minutes, puis nouveau tirage
+    // immediat. Aucune limite d'epreuves pour des joueurs actifs ; arret
+    // pour inactivite complete apres 3 epreuves sans aucune tentative (A13).
     final tb = _tiebreak;
     if (_status == MatchStatus.tiebreak && tb != null) {
-      final elapsed = utcNow.difference(tb.startedAt);
-      if (tb.stage == TiebreakStage.scrambledWord &&
-          elapsed >= rules.tiebreakDuration) {
-        if (tb.attemptNumber < rules.maxTiebreakScrambledWords) {
-          _startScrambledTiebreak(
-            attemptNumber: tb.attemptNumber + 1,
-            now: utcNow,
-          );
-        } else {
-          _startSuddenDeath(utcNow);
+      final trial = tb.currentTrial;
+      if (trial != null &&
+          utcNow.difference(trial.startedAt) >=
+              rules.tiebreakTrialDuration) {
+        final trials = List<TiebreakTrial>.from(tb.trials);
+        trials[trials.length - 1] = trial.copyWith(endedAt: utcNow);
+        var inactiveRun = 0;
+        for (final t in trials.reversed) {
+          if (t.attempts.isEmpty) {
+            inactiveRun++;
+          } else {
+            break;
+          }
         }
-      } else if (tb.stage == TiebreakStage.suddenDeath &&
-          elapsed >= rules.suddenDeathDuration) {
-        _resolveSuddenDeath();
+        if (inactiveRun >= rules.tiebreakMaxInactiveTrials) {
+          _tiebreak = TiebreakState(
+            trials: trials,
+            outcome: TiebreakOutcome.interruptedInactivity,
+          );
+          _status = MatchStatus.finished;
+        } else {
+          trials.add(TiebreakTrial(
+            number: trial.number + 1,
+            letters: _drawTiebreakLetters(),
+            startedAt: utcNow,
+          ));
+          _tiebreak = TiebreakState(trials: trials);
+        }
       }
     }
   }
@@ -750,34 +774,29 @@ class GameEngine {
       );
     }
 
+    // Departage v2 : pendant l'epreuve courante, les tentatives adverses
+    // sont masquees pour le spectateur ; les epreuves terminees restent
+    // visibles (historique, §2 bis) et les lettres sont publiques.
     TiebreakState? visibleTiebreak = _tiebreak;
     if (viewerPlayerId != null &&
         visibleTiebreak != null &&
         _status == MatchStatus.tiebreak &&
-        visibleTiebreak.winnerId == null) {
-      visibleTiebreak = TiebreakState(
-        stage: visibleTiebreak.stage,
-        attemptNumber: visibleTiebreak.attemptNumber,
-        scrambledLetters: visibleTiebreak.scrambledLetters,
-        startedAt: visibleTiebreak.startedAt,
-        targetWord: null,
-        suddenDeathSubmissions: visibleTiebreak.suddenDeathSubmissions.map(
-          (pid, sub) => MapEntry(
-            pid,
-            pid == viewerPlayerId
-                ? sub
-                : Submission(
-                    roundNumber: sub.roundNumber,
-                    playerId: sub.playerId,
-                    rawWord: '',
-                    normalizedWord: null,
-                    valid: false,
-                    points: 0,
-                    submittedAt: sub.submittedAt,
-                  ),
-          ),
-        ),
-      );
+        !visibleTiebreak.isResolved &&
+        visibleTiebreak.trials.isNotEmpty) {
+      final maskedTrials = <TiebreakTrial>[];
+      for (var i = 0; i < visibleTiebreak.trials.length; i++) {
+        final t = visibleTiebreak.trials[i];
+        final isCurrent = i == visibleTiebreak.trials.length - 1;
+        maskedTrials.add(isCurrent
+            ? t.copyWith(
+                attempts: t.attempts
+                    .map((a) =>
+                        a.playerId == viewerPlayerId ? a : a.masked())
+                    .toList(),
+              )
+            : t);
+      }
+      visibleTiebreak = TiebreakState(trials: maskedTrials);
     }
 
     return MatchSnapshot(

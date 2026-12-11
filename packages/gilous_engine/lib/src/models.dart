@@ -239,55 +239,226 @@ class RoundState {
       );
 }
 
-class TiebreakState {
-  const TiebreakState({
-    required this.stage,
-    required this.attemptNumber,
-    required this.scrambledLetters,
-    required this.startedAt,
-    this.targetWord,
-    this.suddenDeathSubmissions = const <String, Submission>{},
-    this.winnerId,
+enum TiebreakOutcome {
+  winner,
+  interruptedDisconnect,
+  interruptedInactivity,
+}
+
+/// Une tentative soumise pendant une épreuve de départage v2 (§2 bis) :
+/// vérifiée aussitôt par l'arbitre, sans pénalité si invalide.
+class TiebreakAttempt {
+  const TiebreakAttempt({
+    required this.playerId,
+    required this.rawWord,
+    this.normalizedWord,
+    required this.valid,
+    required this.submittedAt,
   });
 
-  final TiebreakStage stage;
-  final int attemptNumber; // 1..3 pour scrambledWord
-  final List<String> scrambledLetters;
-  final DateTime startedAt;
-  final String? targetWord; // Masque dans les snapshots clients tant que non resolu
-  final Map<String, Submission> suddenDeathSubmissions;
-  final String? winnerId;
+  final String playerId;
+  final String rawWord;
+  final String? normalizedWord;
+  final bool valid;
+  final DateTime submittedAt;
 
-  Map<String, dynamic> toJson({bool hideTarget = false}) => <String, dynamic>{
-        'stage': stage.name,
-        'attemptNumber': attemptNumber,
-        'scrambledLetters': scrambledLetters,
-        'startedAt': startedAt.toUtc().toIso8601String(),
-        if (!hideTarget && targetWord != null) 'targetWord': targetWord,
-        'suddenDeathSubmissions': suddenDeathSubmissions.map(
-          (k, v) => MapEntry(k, v.toJson(maskWord: hideTarget && winnerId == null)),
-        ),
-        'winnerId': winnerId,
+  TiebreakAttempt masked() => TiebreakAttempt(
+        playerId: playerId,
+        rawWord: '',
+        normalizedWord: null,
+        valid: false,
+        submittedAt: submittedAt,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'playerId': playerId,
+        'rawWord': rawWord,
+        'normalizedWord': normalizedWord,
+        'valid': valid,
+        'submittedAt': submittedAt.toUtc().toIso8601String(),
       };
 
-  factory TiebreakState.fromJson(Map<String, dynamic> json) => TiebreakState(
-        stage: TiebreakStage.values.byName(json['stage'] as String),
-        attemptNumber: (json['attemptNumber'] as num).toInt(),
-        scrambledLetters: List<String>.from(json['scrambledLetters'] as List),
-        startedAt: DateTime.parse(json['startedAt'] as String).toUtc(),
-        targetWord: json['targetWord'] as String?,
-        suddenDeathSubmissions: json['suddenDeathSubmissions'] == null
-            ? const <String, Submission>{}
-            : Map<String, Submission>.from(
-                (json['suddenDeathSubmissions'] as Map).map(
-                  (k, v) => MapEntry(
-                    k as String,
-                    Submission.fromJson(Map<String, dynamic>.from(v as Map)),
-                  ),
-                ),
-              ),
-        winnerId: json['winnerId'] as String?,
+  factory TiebreakAttempt.fromJson(Map<String, dynamic> json) =>
+      TiebreakAttempt(
+        playerId: json['playerId'] as String,
+        rawWord: (json['rawWord'] as String?) ?? '',
+        normalizedWord: json['normalizedWord'] as String?,
+        valid: (json['valid'] as bool?) ?? false,
+        submittedAt: DateTime.parse(json['submittedAt'] as String).toUtc(),
       );
+}
+
+/// Une épreuve de départage v2 (§2) : 9 lettres, 3 minutes, tentatives
+/// vérifiées une à une, premier mot valide gagnant. L'historique de chaque
+/// épreuve (tirage, tentatives, gagnant, instant) est conservé (§2 bis).
+class TiebreakTrial {
+  const TiebreakTrial({
+    required this.number,
+    required this.letters,
+    required this.startedAt,
+    this.endedAt,
+    this.winnerId,
+    this.attempts = const <TiebreakAttempt>[],
+  });
+
+  final int number;
+  final List<String> letters;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final String? winnerId;
+  final List<TiebreakAttempt> attempts;
+
+  TiebreakTrial copyWith({
+    DateTime? endedAt,
+    String? winnerId,
+    List<TiebreakAttempt>? attempts,
+  }) =>
+      TiebreakTrial(
+        number: number,
+        letters: letters,
+        startedAt: startedAt,
+        endedAt: endedAt ?? this.endedAt,
+        winnerId: winnerId ?? this.winnerId,
+        attempts: attempts ?? this.attempts,
+      );
+
+  Map<String, dynamic> toJson({bool maskAttempts = false}) =>
+      <String, dynamic>{
+        'number': number,
+        'letters': letters,
+        'startedAt': startedAt.toUtc().toIso8601String(),
+        'endedAt': endedAt?.toUtc().toIso8601String(),
+        'winnerId': winnerId,
+        'attempts': attempts
+            .map((a) => (maskAttempts ? a.masked() : a).toJson())
+            .toList(),
+      };
+
+  factory TiebreakTrial.fromJson(Map<String, dynamic> json) => TiebreakTrial(
+        number: (json['number'] as num).toInt(),
+        letters: List<String>.from(json['letters'] as List),
+        startedAt: DateTime.parse(json['startedAt'] as String).toUtc(),
+        endedAt: json['endedAt'] == null
+            ? null
+            : DateTime.parse(json['endedAt'] as String).toUtc(),
+        winnerId: json['winnerId'] as String?,
+        attempts: json['attempts'] == null
+            ? const <TiebreakAttempt>[]
+            : (json['attempts'] as List)
+                .map((e) =>
+                    TiebreakAttempt.fromJson(Map<String, dynamic>.from(e as Map)))
+                .toList(),
+      );
+}
+
+/// État du départage v2 : épreuves enchaînées de 3 minutes jusqu'à un
+/// gagnant, sans match nul (§2). En cas d'interruption (déconnexion des
+/// deux joueurs ou inactivité), [outcome] le précise et aucun gagnant
+/// n'est désigné (§2 bis).
+class TiebreakState {
+  const TiebreakState({
+    this.trials = const <TiebreakTrial>[],
+    this.winnerId,
+    this.outcome,
+  });
+
+  final List<TiebreakTrial> trials;
+  final String? winnerId;
+  final TiebreakOutcome? outcome;
+
+  TiebreakTrial? get currentTrial => trials.isEmpty ? null : trials.last;
+  bool get isResolved => outcome != null || winnerId != null;
+
+  // --- Compatibilité transitoire avec l'ancien modèle (migrée en Phase 13 app) ---
+  TiebreakStage get stage => TiebreakStage.suddenDeath;
+  int get attemptNumber => currentTrial?.number ?? trials.length;
+  List<String> get scrambledLetters =>
+      currentTrial?.letters ?? const <String>[];
+  DateTime? get startedAt => currentTrial?.startedAt;
+  String? get targetWord => null;
+  Map<String, Submission> get suddenDeathSubmissions {
+    final trial = currentTrial;
+    if (trial == null) return const <String, Submission>{};
+    final result = <String, Submission>{};
+    for (final a in trial.attempts) {
+      result[a.playerId] = Submission(
+        roundNumber: 0,
+        playerId: a.playerId,
+        rawWord: a.rawWord,
+        normalizedWord: a.normalizedWord,
+        valid: a.valid,
+        points: 0,
+        submittedAt: a.submittedAt,
+      );
+    }
+    return result;
+  }
+
+  Map<String, dynamic> toJson({bool hideTarget = false}) {
+    final lastIndex = trials.length - 1;
+    return <String, dynamic>{
+      'v': 2,
+      'winnerId': winnerId,
+      'outcome': outcome?.name,
+      'trials': <Map<String, dynamic>>[
+        for (var i = 0; i < trials.length; i++)
+          trials[i].toJson(
+            maskAttempts: hideTarget && i == lastIndex && !isResolved,
+          ),
+      ],
+    };
+  }
+
+  factory TiebreakState.fromJson(Map<String, dynamic> json) {
+    // Migration douce depuis l'ancien format v1 (mot mélangé / mort subite).
+    if (json['stage'] != null && json['v'] == null) {
+      final attempts = <TiebreakAttempt>[];
+      final subs = json['suddenDeathSubmissions'] as Map?;
+      if (subs != null) {
+        for (final e in subs.values) {
+          final m = Map<String, dynamic>.from(e as Map);
+          attempts.add(TiebreakAttempt(
+            playerId: m['playerId'] as String,
+            rawWord: (m['rawWord'] as String?) ?? '',
+            normalizedWord: m['normalizedWord'] as String?,
+            valid: (m['valid'] as bool?) ?? false,
+            submittedAt: m['submittedAt'] == null
+                ? DateTime.fromMicrosecondsSinceEpoch(0, isUtc: true)
+                : DateTime.parse(m['submittedAt'] as String).toUtc(),
+          ));
+        }
+      }
+      final legacyWinner = json['winnerId'] as String?;
+      return TiebreakState(
+        trials: <TiebreakTrial>[
+          TiebreakTrial(
+            number: (json['attemptNumber'] as num?)?.toInt() ?? 1,
+            letters:
+                List<String>.from((json['scrambledLetters'] as List?) ?? const []),
+            startedAt: json['startedAt'] == null
+                ? DateTime.fromMicrosecondsSinceEpoch(0, isUtc: true)
+                : DateTime.parse(json['startedAt'] as String).toUtc(),
+            winnerId: legacyWinner,
+            attempts: attempts,
+          ),
+        ],
+        winnerId: legacyWinner,
+        outcome: legacyWinner != null ? TiebreakOutcome.winner : null,
+      );
+    }
+    return TiebreakState(
+      trials: json['trials'] == null
+          ? const <TiebreakTrial>[]
+          : (json['trials'] as List)
+              .map((e) =>
+                  TiebreakTrial.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList(),
+      winnerId: json['winnerId'] as String?,
+      outcome: json['outcome'] == null
+          ? null
+          : TiebreakOutcome.values.byName(json['outcome'] as String),
+    );
+  }
 }
 
 class MatchSnapshot {
