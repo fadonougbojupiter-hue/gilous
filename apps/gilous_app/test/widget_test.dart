@@ -103,9 +103,11 @@ void main() {
     expect(find.textContaining('CHAT'), findsOneWidget);
     expect(find.textContaining('MAT'), findsOneWidget);
 
-    // Verifier l'affichage des 5 meilleurs mots possibles (Section 9, A10).
+    // Verifier l'affichage de tous les mots possibles avec definitions (Section 9, A10, Phase 14).
+    
+    // Verifier l'affichage du nombre de mots possibles.
     await tester.pumpAndSettle();
-    expect(find.text('5 meilleurs mots possibles'), findsOneWidget);
+    expect(find.textContaining('mots possibles'), findsOneWidget);
     // Scroller pour rendre les elements de la liste visibles.
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();

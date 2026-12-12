@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 
 import '../services/sound_service.dart';
@@ -234,10 +235,22 @@ class GameFlowScreen extends ConsumerWidget {
     }
 
     if (round.phase == RoundPhase.roundSummary) {
+      final dictionaryAsync = ref.watch(dictionaryProvider);
       return _RoundSummaryView(
         snapshot: snap,
         round: round,
         onNext: controller.nextRoundOrFinish,
+        dictionary: dictionaryAsync.when(
+          data: (dict) => dict,
+          loading: () => FrenchDictionary.fromData(
+            wordsWithDisplay: {},
+            tiebreakWords: [],
+          ),
+          error: (e, s) => FrenchDictionary.fromData(
+            wordsWithDisplay: {},
+            tiebreakWords: [],
+          ),
+        ),
       );
     }
 
@@ -427,11 +440,13 @@ class _RoundSummaryView extends StatelessWidget {
     required this.snapshot,
     required this.round,
     required this.onNext,
+    required this.dictionary,
   });
 
   final MatchSnapshot snapshot;
   final RoundState round;
   final VoidCallback onNext;
+  final FrenchDictionary dictionary;
 
   @override
   Widget build(BuildContext context) {
@@ -443,6 +458,13 @@ class _RoundSummaryView extends StatelessWidget {
         playerWords[p.id] = sub.rawWord.toUpperCase();
       }
     }
+
+    // Tous les mots formables avec les lettres du tirage
+    final allWords = dictionary.findAllWords(
+      round.letters,
+      nineLetterBonusPoints: 18,
+      pointsPerLetter: 1,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,10 +518,10 @@ class _RoundSummaryView extends StatelessWidget {
                   ),
                 );
               }),
-              if (round.bestWords.isNotEmpty) ...<Widget>[
+              if (allWords.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),
                 Text(
-                  '5 meilleurs mots possibles',
+                  '${allWords.length} mots possibles',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: GilousColors.lemonAccent,
                         fontWeight: FontWeight.w700,
@@ -507,10 +529,11 @@ class _RoundSummaryView extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                ...round.bestWords.map((bw) {
+                ...allWords.map((bw) {
                   final isPlayerWord = playerWords.values.any(
                     (w) => w == bw.normalizedWord,
                   );
+                  final definition = dictionary.getDefinition(bw.normalizedWord);
                   return Card(
                     margin: const EdgeInsets.only(bottom: 6),
                     color: isPlayerWord
@@ -533,14 +556,37 @@ class _RoundSummaryView extends StatelessWidget {
                               : GilousColors.textLight,
                         ),
                       ),
-                      trailing: Text(
-                        '+${bw.points} pts',
-                        style: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                          color: GilousColors.lemonAccent,
-                        ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            '+${bw.points} pts',
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                              color: GilousColors.lemonAccent,
+                            ),
+                          ),
+                          if (definition != null)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Text(
+                                '🔍 définition',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: GilousColors.textMuted,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      onTap: () => _showWordDefinition(
+                        context,
+                        bw.displayWord,
+                        definition,
                       ),
                     ),
                   );
@@ -557,6 +603,28 @@ class _RoundSummaryView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  void _showWordDefinition(
+    BuildContext context,
+    String word,
+    String? definition,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(word),
+        content: definition != null
+            ? Text(definition)
+            : const Text('Définition non disponible.'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
     );
   }
 }

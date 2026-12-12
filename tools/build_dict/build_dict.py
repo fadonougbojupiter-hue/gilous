@@ -113,6 +113,29 @@ def has_forbidden_sense_tags(entry: dict) -> bool:
     return all_forbidden
 
 
+def extract_definitions(entry: dict) -> list[str]:
+    """Extrait les définitions (glosses) depuis les sens de l'entrée."""
+    senses = entry.get("senses") or []
+    definitions: list[str] = []
+    for sense in senses:
+        tags = set(sense.get("tags") or [])
+        if tags & (FORBIDDEN_TAGS | RARE_OR_NONSTANDARD_TAGS):
+            continue
+        if sense.get("form_of") or sense.get("alt_of"):
+            continue
+        glosses = sense.get("glosses") or sense.get("definitions") or []
+        if isinstance(glosses, str):
+            glosses = [glosses]
+        for gloss in glosses:
+            if gloss and isinstance(gloss, str):
+                definitions.append(gloss.strip())
+                if len(definitions) >= 3:
+                    break
+        if len(definitions) >= 3:
+            break
+    return definitions[:3]
+
+
 def tiebreak_commonness_score(entry: dict, norm: str) -> int:
     if not (6 <= len(norm) <= 9):
         return 0
@@ -146,12 +169,14 @@ def build_dictionary(
     output_dict: Path,
     output_tiebreak: Path,
     output_display_words: Path,
+    output_definitions: Path,
     inclusions_path: Path,
     exclusions_path: Path,
 ) -> None:
     # normalized -> (score, display_word) : garde la forme d'affichage la plus "propre" (premiere en ordre alpha)
     words: dict[str, tuple[int, str]] = {}
     tiebreak_scores: dict[str, int] = {}
+    definitions: dict[str, list[str]] = {}
 
     opener = gzip.open if input_path.suffix == ".gz" else open
     print(f"Lecture de {input_path}...", flush=True)
@@ -175,6 +200,7 @@ def build_dictionary(
             if not raw_word or raw_word[0].isupper():
                 continue
             norm = normalize_word(raw_word)
+            defs = extract_definitions(entry)
             if norm and 2 <= len(norm) <= 9:
                 # Garde la forme d'affichage la plus courte / premiere en ordre alpha
                 current = words.get(norm)
@@ -183,6 +209,8 @@ def build_dictionary(
                 tb_score = tiebreak_commonness_score(entry, norm)
                 if tb_score > tiebreak_scores.get(norm, 0):
                     tiebreak_scores[norm] = tb_score
+                if defs and norm not in definitions:
+                    definitions[norm] = defs
 
             # Formes flechies (pluriels, feminins, conjugaisons)
             for form_obj in entry.get("forms") or []:
@@ -195,6 +223,8 @@ def build_dictionary(
                     current = words.get(fnorm)
                     if current is None or form_raw < current[1]:
                         words[fnorm] = (0, form_raw)
+                    if fnorm not in definitions and defs:
+                        definitions[fnorm] = defs
 
     inclusions = load_word_list(inclusions_path)
     exclusions = load_word_list(exclusions_path)
@@ -238,12 +268,22 @@ def build_dictionary(
             display = words[norm][1]
             out.write(f"{norm}\t{display}\n")
 
+    # Fichier definitions : normalized \t definition1 | definition2 | ...
+    output_definitions.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(output_definitions, "wt", encoding="utf-8", compresslevel=9) as out:
+        for norm in sorted_norm_words:
+            defs = definitions.get(norm)
+            if defs:
+                out.write(f"{norm}\t{' | '.join(defs)}\n")
+
     size_kb = output_dict.stat().st_size / 1024
     tb_kb = output_tiebreak.stat().st_size / 1024
     dw_kb = output_display_words.stat().st_size / 1024
+    def_kb = output_definitions.stat().st_size / 1024
     print(f"Termine : {len(sorted_norm_words)} mots -> {output_dict} ({size_kb:.1f} Ko)")
     print(f"Departage : {len(tiebreak_words)} mots -> {output_tiebreak} ({tb_kb:.1f} Ko)")
     print(f"Formes affichees : {len(sorted_norm_words)} mots -> {output_display_words} ({dw_kb:.1f} Ko)")
+    print(f"Definitions : {len([d for d in definitions if d in words])} mots -> {output_definitions} ({def_kb:.1f} Ko)")
 
 
 def main() -> int:
@@ -269,6 +309,11 @@ def main() -> int:
         type=Path,
         default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_display_words.txt.gz",
     )
+    parser.add_argument(
+        "--out-definitions",
+        type=Path,
+        default=root / "packages" / "gilous_dict" / "lib" / "assets" / "fr_definitions.txt.gz",
+    )
     args = parser.parse_args()
     if not args.input.exists():
         print(f"Fichier source introuvable : {args.input}", file=sys.stderr)
@@ -279,6 +324,7 @@ def main() -> int:
         output_dict=args.out_dict,
         output_tiebreak=args.out_tiebreak,
         output_display_words=args.out_display_words,
+        output_definitions=args.out_definitions,
         inclusions_path=Path(__file__).resolve().parent / "inclusions.txt",
         exclusions_path=Path(__file__).resolve().parent / "exclusions.txt",
     )

@@ -72,14 +72,17 @@ class FrenchDictionary {
   FrenchDictionary.fromData({
     required Map<String, String> wordsWithDisplay,
     required List<String> tiebreakWords,
+    Map<String, String>? definitions,
   })  : _words = Map<String, String>.unmodifiable(wordsWithDisplay),
         _wordSet = Set<String>.unmodifiable(wordsWithDisplay.keys),
-        _tiebreakWords = List<String>.unmodifiable(tiebreakWords);
+        _tiebreakWords = List<String>.unmodifiable(tiebreakWords),
+        _definitions = Map<String, String>.unmodifiable(definitions ?? const <String, String>{});
 
   factory FrenchDictionary.fromGzipBytes(
     List<int> dictGzipBytes, {
     List<int>? tiebreakGzipBytes,
     List<int>? displayWordsGzipBytes,
+    List<int>? definitionsGzipBytes,
   }) {
     final wordsWithDisplay = <String, String>{};
     if (displayWordsGzipBytes != null) {
@@ -99,7 +102,20 @@ class FrenchDictionary {
     final tbList = tiebreakGzipBytes == null
         ? const <String>[]
         : _decodeGzipLines(tiebreakGzipBytes).toList();
-    return FrenchDictionary.fromData(wordsWithDisplay: wordsWithDisplay, tiebreakWords: tbList);
+    final defs = <String, String>{};
+    if (definitionsGzipBytes != null) {
+      for (final line in _decodeGzipLines(definitionsGzipBytes)) {
+        final parts = line.split('\t');
+        if (parts.length == 2) {
+          defs[parts[0]] = parts[1];
+        }
+      }
+    }
+    return FrenchDictionary.fromData(
+      wordsWithDisplay: wordsWithDisplay,
+      tiebreakWords: tbList,
+      definitions: defs,
+    );
   }
 
   static Iterable<String> _decodeGzipLines(List<int> gzipBytes) {
@@ -114,6 +130,7 @@ class FrenchDictionary {
   final Map<String, String> _words; // normalized -> display (accented) form
   final Set<String> _wordSet; // for fast contains checks
   final List<String> _tiebreakWords;
+  final Map<String, String> _definitions; // normalized -> definition
 
   List<String>? _sigKeys;
   List<List<String>>? _sigBuckets;
@@ -219,6 +236,10 @@ class FrenchDictionary {
 
   String? getDisplayWord(String normalizedWord) => _words[normalizedWord];
 
+  /// Retourne la/les définitions (séparées par " | ") pour un mot normalisé.
+  /// Retourne null si le mot n'a pas de définition.
+  String? getDefinition(String normalizedWord) => _definitions[normalizedWord];
+
   /// Retourne les meilleurs mots possibles avec les lettres données via l'index par signature (Section 9, A10).
   /// Trie par points décroissants, puis ordre alphabétique sur la forme normalisée.
   List<BestWord> findBestWords(
@@ -255,10 +276,50 @@ class FrenchDictionary {
       return a.normalizedWord.compareTo(b.normalizedWord);
     });
 
-    if (candidates.length > maxResults) {
+      if (candidates.length > maxResults) {
       return candidates.sublist(0, maxResults);
     }
     return candidates;
+  }
+
+  /// Retourne TOUS les mots formables avec les lettres données,
+  /// triés par points décroissants puis ordre alphabétique (Section 9, A10).
+  /// Contrairement à [findBestWords], cette méthode retourne la liste complète
+  /// sans limite de résultats (utile pour l'écran de fin de manche).
+  List<BestWord> findAllWords(
+    List<String> letters, {
+    required int nineLetterBonusPoints,
+    required int pointsPerLetter,
+  }) {
+    if (letters.length != 9) return const <BestWord>[];
+    _ensureSignatureIndex();
+    final byLen = _subsetSignaturesByLength(letters);
+
+    final allCandidates = <BestWord>[];
+    for (var len = 9; len >= 1; len--) {
+      for (final sig in byLen[len]) {
+        final words = _lookupSignature(sig);
+        if (words == null) continue;
+        for (final normWord in words) {
+          final points = normWord.length == 9
+              ? nineLetterBonusPoints
+              : normWord.length * pointsPerLetter;
+          allCandidates.add(BestWord(
+            normalizedWord: normWord,
+            displayWord: _words[normWord] ?? normWord,
+            points: points,
+          ));
+        }
+      }
+    }
+
+    allCandidates.sort((a, b) {
+      final ptsDiff = b.points.compareTo(a.points);
+      if (ptsDiff != 0) return ptsDiff;
+      return a.normalizedWord.compareTo(b.normalizedWord);
+    });
+
+    return allCandidates;
   }
 
   /// Nombre de mots distincts formables avec le multiensemble de lettres,
