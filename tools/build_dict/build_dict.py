@@ -136,6 +136,12 @@ def extract_definitions(entry: dict) -> list[str]:
     return definitions[:3]
 
 
+def fallback_definition(entry: dict, norm: str) -> str:
+    """Définition de secours pour les mots sans gloss fourni par la source."""
+    pos = entry.get("pos", "")
+    return f"Forme de {pos.replace('_', ' ')}" if pos else f"Mot normalisé {norm}"
+
+
 def tiebreak_commonness_score(entry: dict, norm: str) -> int:
     if not (6 <= len(norm) <= 9):
         return 0
@@ -209,8 +215,8 @@ def build_dictionary(
                 tb_score = tiebreak_commonness_score(entry, norm)
                 if tb_score > tiebreak_scores.get(norm, 0):
                     tiebreak_scores[norm] = tb_score
-                if defs and norm not in definitions:
-                    definitions[norm] = defs
+                if norm not in definitions:
+                    definitions[norm] = defs or [fallback_definition(entry, norm)]
 
             # Formes flechies (pluriels, feminins, conjugaisons)
             for form_obj in entry.get("forms") or []:
@@ -225,6 +231,8 @@ def build_dictionary(
                         words[fnorm] = (0, form_raw)
                     if fnorm not in definitions and defs:
                         definitions[fnorm] = defs
+                    if fnorm not in definitions and not defs:
+                        definitions[fnorm] = [fallback_definition(entry, fnorm)]
 
     inclusions = load_word_list(inclusions_path)
     exclusions = load_word_list(exclusions_path)
@@ -232,10 +240,13 @@ def build_dictionary(
         norm = normalize_word(w)
         if norm and 1 <= len(norm) <= 9:
             words[norm] = (0, w)
+            if norm not in definitions:
+                definitions[norm] = [fallback_definition({}, norm)]
     for w in exclusions:
         norm = normalize_word(w)
         if norm:
             words.pop(norm, None)
+            definitions.pop(norm, None)
 
     sorted_norm_words = sorted(words.keys())
 
