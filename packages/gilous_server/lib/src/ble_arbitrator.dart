@@ -21,7 +21,6 @@ class BleLocalArbitrator {
           mode: MatchMode.bluetooth,
           totalRounds: totalRounds,
           wordExists: dictionary.containsNormalized,
-          pickTiebreakWord: dictionary.pickTiebreakWord,
           dictionary: dictionary,
           seed: seed,
           createdAt: (nowProvider ?? DateTime.now)().toUtc(),
@@ -57,8 +56,7 @@ class BleLocalArbitrator {
       final beforeStatus = engine.status;
       final beforePhase = engine.currentRound?.phase;
       final beforePicks = engine.currentRound?.picks.length ?? 0;
-      final beforeAttempt = engine.tiebreak?.attemptNumber ?? 0;
-      final beforeStage = engine.tiebreak?.stage;
+      final beforeAttempt = engine.tiebreak?.currentTrial?.number ?? 0;
       final beforeOutcome = engine.tiebreak?.outcome;
 
       engine.tick(_now().toUtc());
@@ -72,8 +70,7 @@ class BleLocalArbitrator {
       final changed = beforeStatus != engine.status ||
           beforePhase != engine.currentRound?.phase ||
           beforePicks != (engine.currentRound?.picks.length ?? 0) ||
-          beforeAttempt != (engine.tiebreak?.attemptNumber ?? 0) ||
-          beforeStage != engine.tiebreak?.stage;
+          beforeAttempt != (engine.tiebreak?.currentTrial?.number ?? 0);
       if (changed) {
         _broadcastSnapshots();
       }

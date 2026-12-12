@@ -56,7 +56,6 @@ void main() {
       mode: MatchMode.internet,
       totalRounds: 1,
       wordExists: dict.containsNormalized,
-      pickTiebreakWord: dict.pickTiebreakWord,
       dictionary: dict,
       seed: 1,
     );

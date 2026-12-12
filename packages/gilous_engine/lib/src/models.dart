@@ -32,11 +32,6 @@ enum LetterSource {
   timeout,
 }
 
-enum TiebreakStage {
-  scrambledWord,
-  suddenDeath,
-}
-
 class Player {
   const Player({
     required this.id,
@@ -368,31 +363,6 @@ class TiebreakState {
 
   TiebreakTrial? get currentTrial => trials.isEmpty ? null : trials.last;
   bool get isResolved => outcome != null || winnerId != null;
-
-  // --- Compatibilité transitoire avec l'ancien modèle (migrée en Phase 13 app) ---
-  TiebreakStage get stage => TiebreakStage.suddenDeath;
-  int get attemptNumber => currentTrial?.number ?? trials.length;
-  List<String> get scrambledLetters =>
-      currentTrial?.letters ?? const <String>[];
-  DateTime? get startedAt => currentTrial?.startedAt;
-  String? get targetWord => null;
-  Map<String, Submission> get suddenDeathSubmissions {
-    final trial = currentTrial;
-    if (trial == null) return const <String, Submission>{};
-    final result = <String, Submission>{};
-    for (final a in trial.attempts) {
-      result[a.playerId] = Submission(
-        roundNumber: 0,
-        playerId: a.playerId,
-        rawWord: a.rawWord,
-        normalizedWord: a.normalizedWord,
-        valid: a.valid,
-        points: 0,
-        submittedAt: a.submittedAt,
-      );
-    }
-    return result;
-  }
 
   Map<String, dynamic> toJson({bool hideTarget = false}) {
     final lastIndex = trials.length - 1;

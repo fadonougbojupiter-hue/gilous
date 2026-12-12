@@ -43,8 +43,6 @@ void main() {
       mode: MatchMode.localPassAndPlay,
       totalRounds: 1,
       wordExists: (w) => w == 'CHAT',
-      pickTiebreakWord: (_, {required minLength, required maxLength, required exclude}) =>
-          'MAISON',
       dictionary: FrenchDictionary.fromData(
         wordsWithDisplay: const <String, String>{'CHAT': 'chat', 'MAISON': 'maison'},
         tiebreakWords: const <String>['MAISON'],
@@ -77,7 +75,6 @@ void main() {
       mode: MatchMode.localPassAndPlay,
       totalRounds: 1,
       wordExists: dict.containsNormalized,
-      pickTiebreakWord: dict.pickTiebreakWord,
       dictionary: dict,
       seed: 1,
     );

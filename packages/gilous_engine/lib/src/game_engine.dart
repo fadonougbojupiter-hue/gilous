@@ -6,12 +6,6 @@ import 'word_normalizer.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 
 typedef WordLookup = bool Function(String normalizedWord);
-typedef TiebreakWordPicker = String? Function(
-  Random rng, {
-  required int minLength,
-  required int maxLength,
-  required Set<String> exclude,
-});
 
 class EngineResult {
   const EngineResult.ok({
@@ -38,7 +32,6 @@ class GameEngine {
     required this.mode,
     required int totalRounds,
     required this.wordExists,
-    this.pickTiebreakWord,
     required this.dictionary,
     this.rules = const RulesConfig.provisional(),
     int? seed,
@@ -55,7 +48,6 @@ class GameEngine {
   GameEngine.fromSnapshot({
     required MatchSnapshot snapshot,
     required this.wordExists,
-    this.pickTiebreakWord,
     required this.dictionary,
     this.rules = const RulesConfig.provisional(),
   })  : matchId = snapshot.matchId,
@@ -98,7 +90,6 @@ class GameEngine {
   final DateTime createdAt;
   final RulesConfig rules;
   final WordLookup wordExists;
-  final TiebreakWordPicker? pickTiebreakWord; // Compat : inutilise depuis le departage v2
   final FrenchDictionary dictionary;
 
   late Random _rng;

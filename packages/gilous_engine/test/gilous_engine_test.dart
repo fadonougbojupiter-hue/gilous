@@ -34,32 +34,7 @@ const Set<String> _sampleDict = <String>{
   'RUE',
 };
 
-const List<String> _tiebreakPool = <String>[
-  'BONJOUR',
-  'MAISON',
-  'SOLEIL',
-  'VOITURE',
-];
-
 bool _lookup(String normalized) => _sampleDict.contains(normalized);
-
-String? _pickTiebreak(
-  Random rng, {
-  required int minLength,
-  required int maxLength,
-  required Set<String> exclude,
-}) {
-  final candidates = _tiebreakPool
-      .where(
-        (w) =>
-            w.length >= minLength &&
-            w.length <= maxLength &&
-            !exclude.contains(w),
-      )
-      .toList();
-  if (candidates.isEmpty) return null;
-  return candidates[rng.nextInt(candidates.length)];
-}
 
 /// Dictionnaire mock pour les tests unitaires.
 class _MockDictionary extends FrenchDictionary {
@@ -68,7 +43,7 @@ class _MockDictionary extends FrenchDictionary {
           wordsWithDisplay: {
             for (final w in _sampleDict) w: w.toLowerCase(),
           },
-          tiebreakWords: _tiebreakPool,
+          tiebreakWords: const <String>['BONJOUR', 'MAISON', 'SOLEIL', 'VOITURE'],
         );
 }
 
@@ -108,11 +83,6 @@ RulesConfig _testRules({int tiebreakMinValidWords = 1}) => RulesConfig(
       pointsPerLetter: 1,
       nineLetterWordPoints: 18,
       allowedRoundCounts: const <int>[1, 3, 5, 7],
-      tiebreakDuration: const Duration(seconds: 30),
-      maxTiebreakScrambledWords: 3,
-      suddenDeathDuration: const Duration(seconds: 60),
-      tiebreakWordMinLength: 6,
-      tiebreakWordMaxLength: 9,
       tiebreakTrialDuration: const Duration(minutes: 3),
       tiebreakMinValidWords: tiebreakMinValidWords,
       tiebreakDrawMinWordLength: 3,
@@ -120,7 +90,6 @@ RulesConfig _testRules({int tiebreakMinValidWords = 1}) => RulesConfig(
       tiebreakMaxInactiveTrials: 3,
       reconnectGracePeriod: const Duration(seconds: 60),
       maxMissedRoundsForForfeit: 2,
-      suddenDeathVowelCount: 4,
     );
 
 final DateTime _t0 = DateTime.utc(2026, 1, 1, 12, 0, 0);
@@ -200,7 +169,6 @@ void main() {
             mode: MatchMode.localPassAndPlay,
             totalRounds: n,
             wordExists: _lookup,
-            pickTiebreakWord: _pickTiebreak,
             dictionary: _MockDictionary(),
           ),
           returnsNormally,
@@ -212,7 +180,6 @@ void main() {
           mode: MatchMode.localPassAndPlay,
           totalRounds: 2,
           wordExists: _lookup,
-          pickTiebreakWord: _pickTiebreak,
           dictionary: _MockDictionary(),
         ),
         throwsArgumentError,
@@ -225,7 +192,6 @@ void main() {
         mode: MatchMode.localPassAndPlay,
         totalRounds: 1,
         wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
         dictionary: _MockDictionary(),
         seed: 7,
       );
@@ -273,7 +239,6 @@ void main() {
         mode: MatchMode.internet,
         totalRounds: 1,
         wordExists: (w) => w == dynamicNineLetterWord || _lookup(w),
-        pickTiebreakWord: _pickTiebreak,
         dictionary: _MockDictionary(),
         seed: 12,
       );
@@ -497,7 +462,6 @@ void main() {
         mode: MatchMode.internet,
         totalRounds: 3,
         wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
         dictionary: _MockDictionary(),
         seed: 3,
       );
@@ -526,7 +490,6 @@ void main() {
         mode: MatchMode.internet,
         totalRounds: 3,
         wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
         dictionary: _MockDictionary(),
         seed: 21,
       );
@@ -544,7 +507,6 @@ void main() {
       final restored = GameEngine.fromSnapshot(
         snapshot: decoded,
         wordExists: _lookup,
-        pickTiebreakWord: _pickTiebreak,
         dictionary: _MockDictionary(),
       );
 
@@ -571,7 +533,6 @@ void main() {
           mode: MatchMode.values[rng.nextInt(MatchMode.values.length)],
           totalRounds: totalRounds,
           wordExists: _lookup,
-          pickTiebreakWord: _pickTiebreak,
           dictionary: _MockDictionary(),
           rules: _testRules(),
           seed: rng.nextInt(1 << 20),

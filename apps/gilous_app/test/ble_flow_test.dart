@@ -113,7 +113,6 @@ class _FakeBleTransport implements GameTransport {
         mode: MatchMode.bluetooth,
         totalRounds: totalRounds,
         wordExists: dictionary.containsNormalized,
-        pickTiebreakWord: dictionary.pickTiebreakWord,
         dictionary: dictionary,
         seed: 1,
       );

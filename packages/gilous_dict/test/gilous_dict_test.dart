@@ -93,14 +93,8 @@ void main() {
       }
     });
 
-    test('liste de departage >= 500 mots de 6 a 9 lettres sans ambiguite', () {
-      final rng = Random(42);
-      for (var i = 0; i < 100; i++) {
-        final w = dict.pickTiebreakWord(rng, minLength: 6, maxLength: 9);
-        expect(w, isNotNull);
-        expect(w!.length, inInclusiveRange(6, 9));
-        expect(dict.containsNormalized(w), isTrue);
-      }
+    test('liste de departage chargee (>= 500 mots)', () {
+      expect(dict.tiebreakCount, greaterThanOrEqualTo(500));
     });
 
     test('forme d\'affichage accentuée disponible pour les mots du dictionnaire', () {

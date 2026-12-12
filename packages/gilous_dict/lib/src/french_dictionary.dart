@@ -219,24 +219,6 @@ class FrenchDictionary {
 
   String? getDisplayWord(String normalizedWord) => _words[normalizedWord];
 
-  String? pickTiebreakWord(
-    Random rng, {
-    required int minLength,
-    required int maxLength,
-    Set<String> exclude = const <String>{},
-  }) {
-    final candidates = _tiebreakWords
-        .where(
-          (w) =>
-              w.length >= minLength &&
-              w.length <= maxLength &&
-              !exclude.contains(w),
-        )
-        .toList();
-    if (candidates.isEmpty) return null;
-    return candidates[rng.nextInt(candidates.length)];
-  }
-
   /// Retourne les meilleurs mots possibles avec les lettres données via l'index par signature (Section 9, A10).
   /// Trie par points décroissants, puis ordre alphabétique sur la forme normalisée.
   List<BestWord> findBestWords(

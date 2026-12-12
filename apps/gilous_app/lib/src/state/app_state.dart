@@ -307,7 +307,6 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       mode: MatchMode.localPassAndPlay,
       totalRounds: totalRounds,
       wordExists: dict.containsNormalized,
-      pickTiebreakWord: dict.pickTiebreakWord,
       dictionary: dict,
       seed: seed ?? Random().nextInt(1 << 24),
       createdAt: now,
@@ -362,7 +361,6 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final engine = GameEngine.fromSnapshot(
       snapshot: saved,
       wordExists: dict.containsNormalized,
-      pickTiebreakWord: dict.pickTiebreakWord,
       dictionary: dict,
     );
     _engine = engine;
@@ -448,7 +446,6 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         isDraw: snap.isDraw,
       ),
       wordExists: dict.containsNormalized,
-      pickTiebreakWord: dict.pickTiebreakWord,
       dictionary: dict,
     );
   }
