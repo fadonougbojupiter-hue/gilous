@@ -1,0 +1,57 @@
+name: Build and Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Installation de Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+
+      - name: Installation des dépendances Dart/Flutter
+        working-directory: ./apps/gilous_app
+        run: |
+          flutter pub get
+
+      - name: Lancement des tests
+        run: |
+          cd packages/gilous_dict && dart test
+          cd ../gilous_engine && dart test
+          cd ../gilous_server && dart test
+          cd ../gilous_net && dart test
+
+      - name: Construction Web pour GitHub Pages
+        working-directory: ./apps/gilous_app
+        run: |
+          flutter build web --release --base-href "/gilous/" --no-web-resources-cdn
+
+      - name: Déploiement sur GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./apps/gilous_app/build/web
+
+      - name: Déploiement sur Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
