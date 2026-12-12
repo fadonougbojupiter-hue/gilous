@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 
 /// Piste musicale du chrono 180 s selon l'instantané (Phase 16) :
@@ -54,21 +55,47 @@ class SoundService {
   AudioPlayer? _musicPlayer;
   String? _currentMusic;
 
+  /// Cache de résolution des assets audio par nom de base (sans extension).
+  /// Les fichiers sont fournis par le propriétaire (mp3 de préférence, ogg
+  /// accepté, wav toléré) : un fichier absent ne fait jamais planter le jeu,
+  /// le son correspondant est simplement muet.
+  final Map<String, String?> _resolvedPaths = <String, String?>{};
+
+  Future<String?> _resolveAsset(String baseName) async {
+    if (_resolvedPaths.containsKey(baseName)) {
+      return _resolvedPaths[baseName];
+    }
+    for (final ext in const <String>['mp3', 'ogg', 'wav']) {
+      final path = 'audio/$baseName.$ext';
+      try {
+        await rootBundle.load('assets/$path');
+        _resolvedPaths[baseName] = path;
+        return path;
+      } catch (_) {
+        // Pas de fichier avec cette extension : essayer la suivante.
+      }
+    }
+    _resolvedPaths[baseName] = null;
+    return null;
+  }
+
   Future<void> play(GilousSound sound, {required bool enabled, double volume = 1.0}) async {
     if (!enabled) return;
-    final assetPath = switch (sound) {
-      GilousSound.opening => 'audio/opening.wav',
-      GilousSound.startMatch => 'audio/start_match.wav',
-      GilousSound.tile => 'audio/tile.wav',
-      GilousSound.valid => 'audio/valid.wav',
-      GilousSound.penalty => 'audio/penalty.wav',
-      GilousSound.victory => 'audio/victory.wav',
-      GilousSound.defeat => 'audio/defeat.wav',
-      GilousSound.tiebreakSound => 'audio/tiebreak_sound.wav',
-      GilousSound.rankUp => 'audio/rank_up.wav',
-      GilousSound.reward => 'audio/reward.wav',
-      GilousSound.tick => 'audio/tick.wav',
+    final baseName = switch (sound) {
+      GilousSound.opening => 'opening',
+      GilousSound.startMatch => 'start_match',
+      GilousSound.tile => 'tile',
+      GilousSound.valid => 'valid',
+      GilousSound.penalty => 'penalty',
+      GilousSound.victory => 'victory',
+      GilousSound.defeat => 'defeat',
+      GilousSound.tiebreakSound => 'tiebreak_sound',
+      GilousSound.rankUp => 'rank_up',
+      GilousSound.reward => 'reward',
+      GilousSound.tick => 'tick',
     };
+    final assetPath = await _resolveAsset(baseName);
+    if (assetPath == null) return; // Fichier non fourni : silence, pas d'erreur.
     try {
       _sfxPlayer ??= AudioPlayer();
       await _sfxPlayer!.setVolume(volume.clamp(0.0, 1.0));
@@ -84,7 +111,13 @@ class SoundService {
       await stopMusic();
       return;
     }
-    final assetPath = musicName == 'tiebreak' ? 'audio/tiebreak_music.wav' : 'audio/main_music.wav';
+    final baseName =
+        musicName == 'tiebreak' ? 'tiebreak_music' : 'main_music';
+    final assetPath = await _resolveAsset(baseName);
+    if (assetPath == null) {
+      _currentMusic = null;
+      return; // Musique non fournie : silence, pas d'erreur.
+    }
     try {
       _musicPlayer ??= AudioPlayer();
       await _musicPlayer!.setReleaseMode(ReleaseMode.loop);
