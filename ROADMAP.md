@@ -166,3 +166,9 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 
 
 **Chantier 2 (13/12/2026)** : valeurs provisoires de l'Annexe A appliquees - delai de choix 15 s, penalite mauvaise categorie -1 pt, penalite timeout -1 pt, departage en 3 epreuves (epreuve 3 : 30 s). Regles toujours en `v2.0-provisional` dans `RulesConfig.provisional()`.
+
+
+## Builds finaux (2026-12-13)
+
+- APK release, Windows release et Web release generes et testes localement.
+- Reste : persistance Drift complete sur Web (WasmDatabase) si la version Web doit conserver la progression entre sessions.

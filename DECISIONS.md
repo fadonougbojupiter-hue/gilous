@@ -26,3 +26,9 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 21. **Nouveau Départage v2.0 Phase 13 (12/12/2026)** : épreuves enchaînées de 3 minutes avec nouveau tirage pondéré par fréquence FR, garde-fou A13 borné à 10 000 essais (anti-boucle infinie avec petit dictionnaire de test) ; « inactivité » §2 bis mesurée côté arbitre comme absence de tentative des deux joueurs (seule interaction observable par le moteur) ; animation de transition entre épreuves rendue côté UI par un fondu non bloquant (l'horloge arbitre fait foi pendant ce temps) ; noms wire du protocole `tiebreak_start`/`tiebreak_attempt`/`tiebreak_result` repris tels quels du CdC §220 ; liste `_tiebreakWords` du dictionnaire conservée chargée mais `pickTiebreakWord` supprimé ; migration douce des anciens snapshots JSON de départage conservée dans `TiebreakState.fromJson`.
 
 22. **Chantier 2 (13/12/2026)** : transition de 5 s d'affichage des 9 lettres avant le chrono, en local uniquement (le chrono serveur en ligne n'est pas decale) ; duree pilotee par les ticks du minuteur local (250 ms) pour rester coherente avec l'horloge des tests.
+
+
+## 23. Builds finaux et stub Web Drift (2026-12-13)
+
+- Web : Drift natif (dart:ffi) ne compile pas pour le Web. Export conditionnel dans gilous_progress.dart : database_web.dart (stub memoire, meme API ProgressDatabase) par defaut, database.dart Drift si dart.library.io. La persistance Web complete (WasmDatabase + sqlite3.wasm) reste a faire si besoin.
+- Builds release verifies localement : APK Android, Windows x64, Web (--base-href /gilous/). Workflow deploy-web.yml deja pret (Pages).
