@@ -252,6 +252,7 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
           scale: hovered ? 1.08 : 1.0,
           duration: const Duration(milliseconds: 120),
           child: Draggable<_TileDragData>(
+            key: ValueKey<String>('drag_${fromWord ? 'word' : 'pool'}_$sourceIndex'),
             data: _TileDragData(
               sourceIndex: sourceIndex,
               fromWord: fromWord,

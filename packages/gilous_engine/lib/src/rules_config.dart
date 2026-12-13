@@ -8,6 +8,7 @@ class RulesConfig {
     required this.wrongCategoryPenalty,
     required this.timeoutPenalty,
     required this.searchDuration,
+    required this.letterRevealDuration,
     required this.pointsPerLetter,
     required this.nineLetterWordPoints,
     required this.allowedRoundCounts,
@@ -31,6 +32,7 @@ class RulesConfig {
         wrongCategoryPenalty = -1,
         timeoutPenalty = -1,
         searchDuration = const Duration(minutes: 3),
+        letterRevealDuration = const Duration(seconds: 5),
         pointsPerLetter = 1,
         nineLetterWordPoints = 18,
         allowedRoundCounts = const <int>[1, 3, 5, 7],
@@ -61,6 +63,7 @@ class RulesConfig {
   final int wrongCategoryPenalty; // A2: -1 point
   final int timeoutPenalty; // delai expire: -1 point
   final Duration searchDuration; // Section 2: 3 min
+  final Duration letterRevealDuration; // Transition 5 s: lettres en grand avant le chrono
   final int pointsPerLetter; // Section 2: 1 pt/lettre
   final int nineLetterWordPoints; // A1: 18 pts pour 9 lettres
   final List<int> allowedRoundCounts; // A4: 1, 3, 5, 7

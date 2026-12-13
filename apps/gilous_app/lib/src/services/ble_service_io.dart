@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ble_peripheral/ble_peripheral.dart' as bp;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_net/gilous_net.dart';
@@ -41,14 +42,31 @@ class _IoBleBridge implements BlePlatformBridge {
   }) async {
     await stopHost();
 
-    final supported = await bp.BlePeripheral.isSupported();
+    // ble_peripheral exige initialize() AVANT tout autre appel : sans cela,
+    // isSupported() retourne toujours false sur Android (adaptateur non
+    // initialise cote natif) et l'hote Bluetooth semble non supporte.
+    try {
+      await bp.BlePeripheral.initialize();
+    } on PlatformException catch (e) {
+      throw UnsupportedError(
+        'Bluetooth LE indisponible sur cet appareil (${e.message ?? e.code}). Utilisez le Wi-Fi local ou Internet.',
+      );
+    }
+    // ignore: deprecated_member_use
+    await bp.BlePeripheral.askBlePermission();
+    final bool supported;
+    try {
+      supported = await bp.BlePeripheral.isSupported();
+    } on PlatformException catch (e) {
+      throw UnsupportedError(
+        'Le mode hôte Bluetooth LE n\'est pas pris en charge sur cet appareil (${e.message ?? e.code}). Utilisez le Wi-Fi local ou Internet.',
+      );
+    }
     if (!supported) {
       throw UnsupportedError(
         'Le mode hôte Bluetooth LE n\'est pas pris en charge sur cet appareil. Utilisez le Wi-Fi local ou Internet.',
       );
     }
-
-    await bp.BlePeripheral.initialize();
     final rxCtrl = StreamController<Uint8List>.broadcast();
     _rxCtrl = rxCtrl;
     _hostMtu = 23;

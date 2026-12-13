@@ -294,7 +294,9 @@ class GameEngine {
         roundNumber: round.roundNumber,
         starterPlayerId: round.starterPlayerId,
         phase: RoundPhase.searching,
-        phaseStartedAt: now,
+        // Transition 5 s : phaseStartedAt decale apres la revelation des
+        // lettres, tous les clients (hote, invite, web) la derivent.
+        phaseStartedAt: now.add(rules.letterRevealDuration),
         picks: updatedPicks,
         penaltiesByPlayer: penalties,
         submissionsByPlayer: const <String, Submission>{},

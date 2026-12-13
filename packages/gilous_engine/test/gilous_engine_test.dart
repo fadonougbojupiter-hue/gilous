@@ -81,6 +81,7 @@ RulesConfig _testRules({int tiebreakMinValidWords = 1}) => RulesConfig(
       wrongCategoryPenalty: -1,
       timeoutPenalty: -1,
       searchDuration: const Duration(minutes: 3),
+      letterRevealDuration: const Duration(seconds: 5),
       pointsPerLetter: 1,
       nineLetterWordPoints: 18,
       allowedRoundCounts: const <int>[1, 3, 5, 7],
@@ -292,7 +293,7 @@ void main() {
       expect(p1SubSeenByP2.normalizedWord, isNull);
 
       // Fin de manche apres 3 minutes si p2 ne soumet pas.
-      engine.tick(cur.add(const Duration(minutes: 3)));
+      engine.tick(cur.add(const Duration(minutes: 3, seconds: 6)));
       expect(engine.currentRound!.phase, RoundPhase.roundSummary);
       expect(engine.snapshot().totalScores['p1'], chooserId == 'p1' ? 17 : 18);
       expect(engine.snapshot().totalScores['p2'], chooserId == 'p2' ? -1 : 0);
@@ -710,7 +711,7 @@ void main() {
                   }
                 }
                 if (engine.currentRound?.phase == RoundPhase.searching) {
-                  now = now.add(const Duration(minutes: 3, seconds: 1));
+                  now = now.add(const Duration(minutes: 3, seconds: 6));
                   engine.tick(now);
                 }
               case RoundPhase.roundSummary:
@@ -739,7 +740,7 @@ void main() {
                 now = now.add(const Duration(seconds: 2));
               }
             } else {
-              now = now.add(const Duration(minutes: 3, seconds: 1));
+              now = now.add(const Duration(minutes: 3, seconds: 6));
               engine.tick(now);
             }
           }

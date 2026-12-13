@@ -276,6 +276,18 @@ function joinRoom() {
       document.getElementById('joinErr').textContent = msg.payload.message || 'Erreur';
       return;
     }
+    if (msg.type === 'tiebreak_attempt') {
+      const p = msg.payload || {};
+      window._tbFeedback = p.accepted ? (p.valid ? 'Mot valide !' : (p.message || 'Tentative enregistrée.')) : (p.message || 'Tentative refusée.');
+      if (window._lastS) render(window._lastS);
+      return;
+    }
+    if (msg.type === 'event') {
+      const p = msg.payload || {};
+      if (p.message) window._tbFeedback = p.message;
+      if (window._lastS) render(window._lastS);
+      return;
+    }
     if (msg.type === 'snapshot') {
       myId = msg.playerId || myId;
       document.getElementById('joinBox').style.display = 'none';
@@ -322,6 +334,21 @@ function render(s) {
     gb.innerHTML = header + `<div class="result-title">\${w}</div><button class="primary" onclick="location.reload()">Retour à l'accueil</button>`;
     return;
   }
+  if (s.status === 'tiebreak' && s.tiebreak && s.tiebreak.currentTrial) {
+    const t = s.tiebreak.currentTrial;
+    const letters = (t.letters || []).map(c => `<span class="tile-display">\${c}</span>`).join('');
+    const prev = (s.tiebreak.trials || []).filter(x => x.endedAt && x.targetWord && x.number !== t.number)
+      .map(x => `<div class="hint">Épreuve \${x.number} : solution \${String(x.targetWord).toUpperCase()}</div>`).join('');
+    const fb = window._tbFeedback ? `<p class="hint" style="color:var(--lemon);">\${window._tbFeedback}</p>` : '';
+    gb.innerHTML = header + `<div class="result-title">Départage — Épreuve \${t.number}</div><div class="tiles">\${letters}</div>` + prev + fb +
+      `<div style="display:flex; gap:12px; justify-content:center; margin-top:12px;">
+         <input id="tbWord" maxlength="9" placeholder="Votre mot" style="text-transform:uppercase;" />
+         <button class="primary" style="width:auto;" onclick="submitTiebreak()">Valider</button>
+       </div>
+       <p class="hint">Trouvez le mot de 9 lettres (épreuve 3 : le mot le plus long).</p>`;
+    window._lastS = s;
+    return;
+  }
   const r = s.currentRound;
   if (!r) { gb.innerHTML = header + `<div class="waiting-msg"><div class="spinner"></div>En attente...</div>`; return; }
   const tilesDisplay = r.picks.map(p => `<span class="tile-display">\${p.letter}</span>`).join('');
@@ -347,6 +374,14 @@ function render(s) {
       return;
     }
     lastLetters = r.picks.map(p => p.letter);
+    const revealMs = r.phaseStartedAt ? (new Date(r.phaseStartedAt).getTime() - Date.now()) : 0;
+    if (revealMs > 0) {
+      const big = lastLetters.map(c => `<span class="tile-display" style="font-size:28px;">\${c}</span>`).join('');
+      gb.innerHTML = header + `<div class="result-title">Mémorisez les lettres !</div><div class="tiles">\${big}</div><div class="waiting-msg">La recherche commence dans \${Math.ceil(revealMs / 1000)} s...</div>`;
+      window._lastS = s;
+      setTimeout(() => { if (window._lastS === s) render(s); }, revealMs + 150);
+      return;
+    }
     const pool = lastLetters.map((c,i) => `<button class="tile \${wordIndices.includes(i)?'used':''}" onclick="toggleTile(\${i})">\${c}</button>`).join('');
     const word = wordIndices.map(i => lastLetters[i]).join('');
     const wordZone = word
@@ -367,6 +402,13 @@ function render(s) {
     }).join('');
     gb.innerHTML = header + `<div class="tiles">\${tilesDisplay}</div><div class="result-title">Fin de la manche</div>` + results + `<button class="primary" onclick="send('ready',{})" style="margin-top:16px;">Continuer</button>`;
   }
+}
+function submitTiebreak() {
+  const el = document.getElementById('tbWord');
+  const w = el ? el.value.trim().toUpperCase() : '';
+  if (!w) return;
+  window._tbFeedback = '';
+  send('submit', {word: w});
 }
 function toggleTile(i) {
   if (!wordIndices.includes(i)) { wordIndices.push(i); render(window._lastS); }

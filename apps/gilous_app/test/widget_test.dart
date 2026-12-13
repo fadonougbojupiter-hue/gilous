@@ -81,8 +81,10 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await tester.pump();
 
-    // J1 tape les tuiles C, H, A, T et valide.
-    for (final l in <String>['C', 'H', 'A', 'T']) {
+    // J1 tape les tuiles C, H, A, T, S et valide. CHATS (5 pts) garantit
+    // la victoire meme si la penalite -1 du tirage au sort tombe sur J1
+    // (sinon egalite 3-3 et departage, test non deterministe).
+    for (final l in <String>['C', 'H', 'A', 'T', 'S']) {
       await tester.tap(find.text(l).first);
       await tester.pump();
     }
@@ -91,7 +93,7 @@ void main() {
 
     // Ecran de passation J2 (le mot de J1 reste masque).
     expect(find.textContaining('Mot enregistré et masqué'), findsOneWidget);
-    expect(find.text('CHAT'), findsNothing);
+    expect(find.text('CHATS'), findsNothing);
     await tester.tap(find.byKey(const Key('btn_confirm_handoff')));
     await tester.pump();
     // Transition Chantier 2 : les 9 lettres en grand pendant 5 s.
@@ -108,7 +110,7 @@ void main() {
 
     // Resume de manche : les deux mots sont reveles.
     expect(find.text('Fin de la manche 1'), findsOneWidget);
-    expect(find.textContaining('CHAT'), findsOneWidget);
+    expect(find.textContaining('CHATS'), findsOneWidget);
     expect(find.textContaining('MAT'), findsOneWidget);
 
     // Verifier l'affichage de tous les mots possibles avec definitions (Section 9, A10, Phase 14).

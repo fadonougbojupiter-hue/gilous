@@ -177,3 +177,14 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - Definitions FR corrigees (source frwiktionary), formes completes, 0 definition triviale.
 - Bouton Tout debloquer (Mode Dev) dans Collection pour tester les themes.
 - Build APK differe sur instruction utilisateur (autres modifications a venir).
+
+## Corrections Wi-Fi / SQLite / drag-drop / Bluetooth (2026-12-13)
+- SQLite : sqlite3_flutter_libs dans le pubspec app (crash Arena corrige).
+- Wi-Fi : annonce de categorie visible par l'invite ; transition 5 s des
+  9 lettres en ligne (moteur + app + page web) ; departage fonctionnel
+  pour l'invite web (branche tiebreak ajoutee a la page servie par l'hote).
+- Drag and drop fluide en ligne : cles stables + cache widget 1 s.
+- Bluetooth hote : initialize() avant isSupported() (cause racine du faux
+  "non supporte" sur Redmi 14C) ; permissions legacy ajoutees.
+- Tests : app +32, engine +18, server +6, analyze 0 erreur.
+- Build APK differe sur instruction utilisateur (feu vert a venir).

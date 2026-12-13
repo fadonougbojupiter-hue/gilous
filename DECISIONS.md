@@ -41,3 +41,23 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 - 26 mots ajoutes a exclusions.txt (prenoms, LYON, anglicismes) apres sondage.
 - Bouton Mode Dev dans Collection : unlockAllDev() persiste themes+avatars en Drift
   (kinds 1/2) ; loadProfile() remonte desormais les unlocks Drift dans le profil.
+
+## 25. Corrections Wi-Fi, SQLite, drag-drop et Bluetooth (2026-12-13)
+- SQLite Android : dependance sqlite3_flutter_libs ajoutee au pubspec de l'app
+  (libsqlite3.so embarquee) ; corrige le crash de l'ecran Arena.
+- Annonce invisible : l'ecran en ligne affiche desormais la categorie annoncee
+  par l'adversaire (currentCategory deja serialisee par le moteur).
+- Transition 5 s en ligne : RulesConfig.letterRevealDuration (5 s) decale
+  phaseStartedAt au moteur ; l'app en ligne et la page web invitee affichent
+  les 9 lettres en grand pendant ce delai, avant le chrono de recherche.
+- Departage invite web : la page web servie par l'hote Wi-Fi local gere
+  l'etat tiebreak (lettres, solutions precedentes, saisie, verdicts).
+- Drag and drop : cles stables sur TactileWordSearchView et les Draggable,
+  plus cache widget a granularite 1 s dans l'ecran en ligne, pour que les
+  rebuilds reseau (250 ms) ne coupent plus le geste de l'utilisateur.
+- Bluetooth hote : ble_peripheral exige initialize() avant isSupported()
+  (sinon toujours false sur Android) ; reordonnancement avec gestion des
+  PlatformException ; permissions BLUETOOTH et BLUETOOTH_ADMIN (maxSdk 30)
+  ajoutees au manifeste Android.
+- Test widget deterministe : J1 soumet CHATS (5 pts) pour ne plus dependre
+  du tirage aleatoire du premier joueur.

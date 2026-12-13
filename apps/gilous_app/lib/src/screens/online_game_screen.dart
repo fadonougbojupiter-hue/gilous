@@ -9,6 +9,7 @@ import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
 import '../widgets/responsive_scaffold.dart';
@@ -22,6 +23,8 @@ class OnlineGameScreen extends ConsumerStatefulWidget {
 
 class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
   SoundService? _soundService;
+  String? _searchCacheKey;
+  Widget? _searchCacheView;
 
   @override
   void dispose() {
@@ -320,6 +323,16 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
       final rem = rules.searchDuration - now.difference(round.phaseStartedAt);
       final safeRem = rem.isNegative ? Duration.zero : rem;
 
+      // Transition 5 s : phaseStartedAt est decale apres la revelation
+      // des lettres par le moteur ; hote et invite la voient ici.
+      final revealRem = round.phaseStartedAt.difference(now);
+      if (!alreadySubmitted && revealRem > Duration.zero) {
+        return _OnlineSearchRevealView(
+          letters: round.letters,
+          remaining: revealRem,
+        );
+      }
+
       if (alreadySubmitted) {
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -354,13 +367,24 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
         );
       }
 
-      return TactileWordSearchView(
+      // Cache 1 s : les rebuilds reseau/horloge (250 ms) ne recreent pas
+      // la vue tactile pendant un glisser-deposer en cours.
+      final cacheKey =
+          '${round.roundNumber}|${round.letters.join()}|${safeRem.inSeconds}|${settings.vibrationsEnabled}';
+      if (_searchCacheKey == cacheKey && _searchCacheView != null) {
+        return _searchCacheView!;
+      }
+      final view = TactileWordSearchView(
+        key: Key('search_${round.roundNumber}_${round.letters.join()}'),
         letters: round.letters,
         activePlayer: me,
         remaining: safeRem,
         vibrationsEnabled: settings.vibrationsEnabled,
         onSubmit: controller.submitWord,
       );
+      _searchCacheKey = cacheKey;
+      _searchCacheView = view;
+      return view;
     }
 
     if (round.phase == RoundPhase.roundSummary) {
@@ -437,11 +461,34 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
             ),
           ),
         if (!isMyTurn)
-          const Expanded(
+          Expanded(
             child: Center(
-              child: Text(
-                'Tour de l\'adversaire...',
-                style: TextStyle(color: GilousColors.textMuted, fontSize: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    round.phase == RoundPhase.picking &&
+                            round.currentCategory != null
+                        ? 'L\'adversaire a annoncé : ${round.currentCategory == LetterCategory.vowel ? 'voyelle' : 'consonne'}'
+                        : 'Tour de l\'adversaire...',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: GilousColors.lemonAccent,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    round.phase == RoundPhase.picking
+                        ? 'L\'adversaire choisit une lettre...'
+                        : 'L\'adversaire annonce la catégorie...',
+                    style: const TextStyle(
+                      color: GilousColors.textMuted,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
               ),
             ),
           )
@@ -489,6 +536,41 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Transition 5 s en ligne : les 9 lettres en grand avant le chrono
+/// de recherche (phaseStartedAt decale par le moteur).
+class _OnlineSearchRevealView extends StatelessWidget {
+  const _OnlineSearchRevealView({required this.letters, required this.remaining});
+
+  final List<String> letters;
+  final Duration remaining;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Text(
+          'Mémorisez les lettres !',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: letters
+              .map((l) => LetterTile(letter: l, size: 54))
+              .toList(),
+        ),
+        const SizedBox(height: 20),
+        Center(child: CountdownBadge(remaining: remaining)),
       ],
     );
   }
