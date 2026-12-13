@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
+import 'package:gilous_progress/gilous_progress.dart' hide PlayerProfile;
 
 import '../services/sound_service.dart';
 import '../state/app_state.dart';

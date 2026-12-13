@@ -93,46 +93,21 @@ class LocalStorageService {
     );
   }
 
-  Future<({String pseudo, int avatarId})> loadProfile() async {
+  Future<PlayerProfile?> loadProfile() async {
     await _maybeMigrate();
     final profile = await _db.loadProfile();
     if (profile != null) {
-      return (pseudo: profile.pseudo, avatarId: profile.avatarId);
+      return profile;
     }
     // Fallback to shared_preferences if DB empty
     final p = await _getPrefs();
     final raw = p?.getString(_kProfileKey);
-    if (raw == null) return (pseudo: 'Joueur 1', avatarId: 1);
+    if (raw == null) return null;
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      return (
+      return PlayerProfile(
         pseudo: map['pseudo'] as String? ?? 'Joueur 1',
         avatarId: (map['avatarId'] as num?)?.toInt() ?? 1,
-      );
-    } catch (_) {
-      return (pseudo: 'Joueur 1', avatarId: 1);
-    }
-  }
-
-  Future<void> saveProfile({
-    required String pseudo,
-    required int avatarId,
-  }) async {
-    await _maybeMigrate();
-    final p = await _getPrefs();
-    await p?.setString(
-      _kProfileKey,
-      jsonEncode(<String, dynamic>{
-        'pseudo': pseudo,
-        'avatarId': avatarId,
-      }),
-    );
-
-    // Also save to Drift DB for progression
-    await _db.saveProfile(
-      PlayerProfile(
-        pseudo: pseudo,
-        avatarId: avatarId,
         frameId: 1,
         titleId: 1,
         themeId: 1,
@@ -154,8 +129,86 @@ class LocalStorageService {
         unlockedFrameIds: const {},
         unlockedTitleIds: const {},
         unlockedEffectIds: const {},
-      ),
+      );
+    } catch (_) {
+      return PlayerProfile(
+        pseudo: 'Joueur 1',
+        avatarId: 1,
+        frameId: 1,
+        titleId: 1,
+        themeId: 1,
+        xp: 0,
+        level: 1,
+        pr: 0,
+        rank: PlayerRank.bronze,
+        currentWinStreak: 0,
+        bestWinStreak: 0,
+        matchesPlayed: 0,
+        matchesWon: 0,
+        matchesLost: 0,
+        bestScore: 0,
+        bestWord: '',
+        totalWordsFound: 0,
+        totalTiebreakVictories: 0,
+        unlockedThemeIds: const {},
+        unlockedAvatarIds: const {},
+        unlockedFrameIds: const {},
+        unlockedTitleIds: const {},
+        unlockedEffectIds: const {},
+      );
+    }
+  }
+
+  Future<void> saveProfile({
+    required String pseudo,
+    required int avatarId,
+  }) async {
+    await _maybeMigrate();
+    final p = await _getPrefs();
+    await p?.setString(
+      _kProfileKey,
+      jsonEncode(<String, dynamic>{
+        'pseudo': pseudo,
+        'avatarId': avatarId,
+      }),
     );
+
+    // Also save to Drift DB preserving existing progression
+    final existing = await _db.loadProfile();
+    if (existing != null) {
+      await _db.saveProfile(existing.copyWith(
+        pseudo: pseudo,
+        avatarId: avatarId,
+      ));
+    } else {
+      await _db.saveProfile(
+        PlayerProfile(
+          pseudo: pseudo,
+          avatarId: avatarId,
+          frameId: 1,
+          titleId: 1,
+          themeId: 1,
+          xp: 0,
+          level: 1,
+          pr: 0,
+          rank: PlayerRank.bronze,
+          currentWinStreak: 0,
+          bestWinStreak: 0,
+          matchesPlayed: 0,
+          matchesWon: 0,
+          matchesLost: 0,
+          bestScore: 0,
+          bestWord: '',
+          totalWordsFound: 0,
+          totalTiebreakVictories: 0,
+          unlockedThemeIds: const {},
+          unlockedAvatarIds: const {},
+          unlockedFrameIds: const {},
+          unlockedTitleIds: const {},
+          unlockedEffectIds: const {},
+        ),
+      );
+    }
   }
 
   Future<List<MatchSnapshot>> loadHistory() async {
@@ -223,4 +276,41 @@ class LocalStorageService {
         .map((e) => MatchSnapshot.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
   }
+
+  Future<List<ChallengeProgress>> loadChallenges() async {
+    await _maybeMigrate();
+    return _db.loadChallenges();
+  }
+
+  Future<void> saveChallenge(ChallengeProgress challenge) async {
+    await _maybeMigrate();
+    await _db.saveChallenge(challenge);
+  }
+
+  Future<List<AchievementProgress>> loadAchievements() async {
+    await _maybeMigrate();
+    return _db.loadAchievements();
+  }
+
+  Future<void> saveAchievement(AchievementProgress achievement) async {
+    await _maybeMigrate();
+    await _db.saveAchievement(achievement);
+  }
+
+  Future<Set<String>> loadUnlockIds(int kind) async {
+    await _maybeMigrate();
+    return _db.loadUnlockIds(kind);
+  }
+
+  Future<void> saveUnlock({required int kind, required int rewardId, required DateTime unlockedAt}) async {
+    await _maybeMigrate();
+    await _db.saveUnlock(kind: kind, rewardId: rewardId, unlockedAt: unlockedAt);
+  }
+
+  Future<void> saveFullProfile(PlayerProfile profile) async {
+    await _maybeMigrate();
+    await _db.saveProfile(profile);
+  }
+
+  ProgressDatabase get db => _db;
 }

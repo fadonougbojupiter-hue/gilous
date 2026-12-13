@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
+import 'package:gilous_progress/gilous_progress.dart';
 
 import '../services/local_storage_service.dart';
 import '../services/sound_service.dart';
@@ -126,15 +127,92 @@ class PlayerProfile {
   const PlayerProfile({
     this.pseudo = 'Joueur 1',
     this.avatarId = 1,
+    this.xp = 0,
+    this.level = 1,
+    this.pr = 0,
+    this.rank = PlayerRank.bronze,
+    this.currentWinStreak = 0,
+    this.bestWinStreak = 0,
+    this.matchesPlayed = 0,
+    this.matchesWon = 0,
+    this.matchesLost = 0,
+    this.bestScore = 0,
+    this.bestWord = '',
+    this.totalWordsFound = 0,
+    this.totalTiebreakVictories = 0,
+    this.unlockedThemeIds = const {},
+    this.unlockedAvatarIds = const {},
+    this.unlockedFrameIds = const {},
+    this.unlockedTitleIds = const {},
+    this.unlockedEffectIds = const {},
   });
 
   final String pseudo;
   final int avatarId;
+  final int xp;
+  final int level;
+  final int pr;
+  final PlayerRank rank;
+  final int currentWinStreak;
+  final int bestWinStreak;
+  final int matchesPlayed;
+  final int matchesWon;
+  final int matchesLost;
+  final int bestScore;
+  final String bestWord;
+  final int totalWordsFound;
+  final int totalTiebreakVictories;
+  final Set<int> unlockedThemeIds;
+  final Set<int> unlockedAvatarIds;
+  final Set<int> unlockedFrameIds;
+  final Set<int> unlockedTitleIds;
+  final Set<int> unlockedEffectIds;
 
-  PlayerProfile copyWith({String? pseudo, int? avatarId}) => PlayerProfile(
-        pseudo: pseudo ?? this.pseudo,
-        avatarId: avatarId ?? this.avatarId,
-      );
+  PlayerProfile copyWith({
+    String? pseudo,
+    int? avatarId,
+    int? xp,
+    int? level,
+    int? pr,
+    PlayerRank? rank,
+    int? currentWinStreak,
+    int? bestWinStreak,
+    int? matchesPlayed,
+    int? matchesWon,
+    int? matchesLost,
+    int? bestScore,
+    String? bestWord,
+    int? totalWordsFound,
+    int? totalTiebreakVictories,
+    Set<int>? unlockedThemeIds,
+    Set<int>? unlockedAvatarIds,
+    Set<int>? unlockedFrameIds,
+    Set<int>? unlockedTitleIds,
+    Set<int>? unlockedEffectIds,
+  }) {
+    return PlayerProfile(
+      pseudo: pseudo ?? this.pseudo,
+      avatarId: avatarId ?? this.avatarId,
+      xp: xp ?? this.xp,
+      level: level ?? this.level,
+      pr: pr ?? this.pr,
+      rank: rank ?? this.rank,
+      currentWinStreak: currentWinStreak ?? this.currentWinStreak,
+      bestWinStreak: bestWinStreak ?? this.bestWinStreak,
+      matchesPlayed: matchesPlayed ?? this.matchesPlayed,
+      matchesWon: matchesWon ?? this.matchesWon,
+      matchesLost: matchesLost ?? this.matchesLost,
+      bestScore: bestScore ?? this.bestScore,
+      bestWord: bestWord ?? this.bestWord,
+      totalWordsFound: totalWordsFound ?? this.totalWordsFound,
+      totalTiebreakVictories: totalTiebreakVictories ?? this.totalTiebreakVictories,
+      unlockedThemeIds: unlockedThemeIds ?? this.unlockedThemeIds,
+      unlockedAvatarIds: unlockedAvatarIds ?? this.unlockedAvatarIds,
+      unlockedFrameIds: unlockedFrameIds ?? this.unlockedFrameIds,
+      unlockedTitleIds: unlockedTitleIds ?? this.unlockedTitleIds,
+      unlockedEffectIds: unlockedEffectIds ?? this.unlockedEffectIds,
+    );
+  }
 }
 
 class ProfileNotifier extends StateNotifier<PlayerProfile> {
@@ -146,12 +224,34 @@ class ProfileNotifier extends StateNotifier<PlayerProfile> {
 
   Future<void> _restore() async {
     final loaded = await _storage.loadProfile();
-    state = PlayerProfile(pseudo: loaded.pseudo, avatarId: loaded.avatarId);
+    if (loaded == null) return;
+    state = PlayerProfile(
+      pseudo: loaded.pseudo,
+      avatarId: loaded.avatarId,
+      xp: loaded.xp,
+      level: loaded.level,
+      pr: loaded.pr,
+      rank: loaded.rank,
+      currentWinStreak: loaded.currentWinStreak,
+      bestWinStreak: loaded.bestWinStreak,
+      matchesPlayed: loaded.matchesPlayed,
+      matchesWon: loaded.matchesWon,
+      matchesLost: loaded.matchesLost,
+      bestScore: loaded.bestScore,
+      bestWord: loaded.bestWord,
+      totalWordsFound: loaded.totalWordsFound,
+      totalTiebreakVictories: loaded.totalTiebreakVictories,
+      unlockedThemeIds: loaded.unlockedThemeIds,
+      unlockedAvatarIds: loaded.unlockedAvatarIds,
+      unlockedFrameIds: loaded.unlockedFrameIds,
+      unlockedTitleIds: loaded.unlockedTitleIds,
+      unlockedEffectIds: loaded.unlockedEffectIds,
+    );
   }
 
   void update({required String pseudo, required int avatarId}) {
     final clean = pseudo.trim().isEmpty ? 'Joueur 1' : pseudo.trim();
-    state = PlayerProfile(pseudo: clean, avatarId: avatarId);
+    state = state.copyWith(pseudo: clean, avatarId: avatarId);
     _storage.saveProfile(pseudo: clean, avatarId: avatarId);
   }
 }
@@ -160,6 +260,22 @@ final profileProvider =
     StateNotifierProvider<ProfileNotifier, PlayerProfile>((ref) {
   return ProfileNotifier(ref.read(localStorageProvider));
 });
+
+final challengeProgressProvider = FutureProvider<List<ChallengeProgress>>((ref) async {
+  final storage = ref.read(localStorageProvider);
+  final challenges = await storage.loadChallenges();
+  if (challenges.isNotEmpty) return challenges;
+
+  // Initial state: all challenges in progress at 0%
+  return ProgressionConfig.challenges
+      .map((c) => ChallengeProgress(
+            chapterIndex: c.chapterIndex,
+            challengeIndex: c.challengeIndex,
+            status: ChallengeStatus.inProgress,
+            progress: 0,
+          ))
+      .toList();
+}).autoDispose;
 
 FrenchDictionary _buildAndWarmDictionary(
   ({Uint8List dictBytes, Uint8List tiebreakBytes}) raw,

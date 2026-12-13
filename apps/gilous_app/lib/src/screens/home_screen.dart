@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gilous_progress/gilous_progress.dart' hide PlayerProfile;
 
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
@@ -66,10 +67,12 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+            const SizedBox(height: 12),
+            _ProgressionHeader(profile: profile),
             const Spacer(),
             Center(
               child: Column(
@@ -314,5 +317,149 @@ class _StatusBadge extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _ProgressionHeader extends StatelessWidget {
+  const _ProgressionHeader({required this.profile});
+
+  final PlayerProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final xpForNextLevel = XpFormula.xpForNextLevel(profile.level);
+    final xpCurrent = profile.xp - LevelManager.xpAtLevel(profile.level);
+    final progress = xpForNextLevel > 0 ? (xpCurrent / xpForNextLevel).clamp(0.0, 1.0) : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: GilousColors.indigoCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: avatarById(profile.avatarId).color.withValues(alpha: 0.22),
+                child: Icon(avatarById(profile.avatarId).icon, size: 24, color: avatarById(profile.avatarId).color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.pseudo,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          'Niv. ${profile.level}',
+                          style: const TextStyle(
+                            color: GilousColors.lemonAccent,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _rankColor(profile.rank).withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            profile.rank.label,
+                            style: TextStyle(
+                              color: _rankColor(profile.rank),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                key: const Key('btn_profile'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+                ),
+                icon: const Icon(Icons.person_outline_rounded, size: 18),
+                label: const Text('Profil'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'XP : $xpCurrent / $xpForNextLevel',
+                    style: const TextStyle(
+                      color: GilousColors.textMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'PR : ${profile.pr}',
+                    style: const TextStyle(
+                      color: GilousColors.textMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4),
+                backgroundColor: Colors.white.withValues(alpha: 0.1),
+                valueColor: AlwaysStoppedAnimation<Color>(GilousColors.lemonAccent),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _rankColor(PlayerRank rank) {
+    switch (rank) {
+      case PlayerRank.bronze:
+        return const Color(0xFFCD7F32);
+      case PlayerRank.silver:
+        return const Color(0xFFC0C0C0);
+      case PlayerRank.gold:
+        return const Color(0xFFFFD700);
+      case PlayerRank.platinum:
+        return const Color(0xFFE5E4E2);
+      case PlayerRank.diamond:
+        return const Color(0xFFB9F2FF);
+      case PlayerRank.legend:
+        return const Color(0xFFF7E03C);
+    }
   }
 }

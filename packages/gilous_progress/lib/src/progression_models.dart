@@ -77,6 +77,20 @@ class ChallengeProgress {
   final int challengeIndex;
   final ChallengeStatus status;
   final int progress;
+
+  ChallengeProgress copyWith({
+    int? chapterIndex,
+    int? challengeIndex,
+    ChallengeStatus? status,
+    int? progress,
+  }) {
+    return ChallengeProgress(
+      chapterIndex: chapterIndex ?? this.chapterIndex,
+      challengeIndex: challengeIndex ?? this.challengeIndex,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+    );
+  }
 }
 
 class AchievementProgress {
@@ -91,6 +105,20 @@ class AchievementProgress {
   final AchievementStatus status;
   final int progress;
   final DateTime? unlockedAt;
+
+  AchievementProgress copyWith({
+    String? id,
+    AchievementStatus? status,
+    int? progress,
+    DateTime? unlockedAt,
+  }) {
+    return AchievementProgress(
+      id: id ?? this.id,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      unlockedAt: unlockedAt ?? this.unlockedAt,
+    );
+  }
 }
 
 class PlayerProfile {
