@@ -1,6 +1,20 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
+
+import 'local_storage_service.dart';
+
+/// Résultat de l'application d'une progression de fin de match.
+class ProgressionResult {
+  const ProgressionResult({
+    required this.xpGain,
+    required this.profile,
+    required this.unlockedAchievements,
+  });
+
+  final int xpGain;
+  final PlayerProfile profile;
+  final List<AchievementProgress> unlockedAchievements;
+}
 
 /// Calcule et applique la progression (XP, rang, succès, défis) d'une partie finie.
 class ProgressionService {
@@ -8,46 +22,53 @@ class ProgressionService {
 
   final LocalStorageService _storage;
 
-  Future<void> applyMatchResult(
+  Future<ProgressionResult> applyMatchResult(
     MatchSnapshot snapshot,
     String playerId,
   ) async {
-    await _storage.saveFullProfile(await _computeProfile(snapshot, playerId));
-    await _checkAchievements(snapshot, playerId);
+    final computed = await _computeProfile(snapshot, playerId);
+    await _storage.saveFullProfile(computed.profile);
+    final unlocked = await _checkAchievements(snapshot, playerId);
     await _checkChallenges(snapshot, playerId);
+    return ProgressionResult(
+      xpGain: computed.xpGain,
+      profile: computed.profile,
+      unlockedAchievements: unlocked,
+    );
   }
 
-  Future<PlayerProfile> _computeProfile(
+  Future<({PlayerProfile profile, int xpGain})> _computeProfile(
     MatchSnapshot snapshot,
     String playerId,
   ) async {
     final totalScores = snapshot.totalScores;
     final winnerId = snapshot.winnerId;
     final isVictory = winnerId == playerId;
-    final isDraw = snapshot.isDraw;
     final isAbandon = snapshot.status == MatchStatus.forfeited;
 
     int maxWordLength = 0;
     bool hasPenalty = false;
     bool isTiebreakVictory = false;
+    int wordsFound = 0;
 
     for (final round in snapshot.completedRounds) {
       final sub = round.submissionsByPlayer[playerId];
       if (sub != null && sub.normalizedWord != null) {
+        wordsFound++;
         maxWordLength = max(maxWordLength, sub.normalizedWord!.length);
-        if (round.penaltiesByPlayer[playerId] ?? 0 > 0) hasPenalty = true;
+        if ((round.penaltiesByPlayer[playerId] ?? 0) > 0) hasPenalty = true;
       }
     }
 
-    if (snapshot.tiebreak != null &&
-        snapshot.tiebreak!.winnerId == playerId) {
+    if (snapshot.tiebreak != null && snapshot.tiebreak!.winnerId == playerId) {
       isTiebreakVictory = true;
     }
 
     final roundsCount = snapshot.completedRounds.length;
     final currentProfile = await _storage.loadProfile();
-    final winStreak =
-        (currentProfile?.currentWinStreak ?? 0) + (isVictory ? 1 : 0);
+    final winStreak = isVictory
+        ? (currentProfile?.currentWinStreak ?? 0) + 1
+        : 0;
 
     final matchResult = MatchResult(
       matchType: _matchType(snapshot.mode),
@@ -68,7 +89,7 @@ class ProgressionService {
     final newLevel = LevelManager.calculateLevelFromXp(newXp, profile.level);
     final newPr = isVictory
         ? profile.pr +
-            RankManager.prFromVictory(matchResult.botLevel, profile.rank)
+              RankManager.prFromVictory(matchResult.botLevel, profile.rank)
         : profile.pr;
     final newRank = RankManager.calculateRankFromPr(newPr);
 
@@ -78,52 +99,70 @@ class ProgressionService {
         profile.matchesLost + (!isVictory && !isAbandon ? 1 : 0);
     final newBestScore = max(profile.bestScore, totalScores[playerId] ?? 0);
 
-    final newBestWord = profile.bestWord;
+    var newBestWord = profile.bestWord;
     if (maxWordLength > profile.bestWord.length &&
         snapshot.completedRounds.isNotEmpty) {
-      final sub = snapshot.completedRounds.last.submissionsByPlayer[playerId];
-      if (sub != null &&
-          sub.normalizedWord != null &&
-          sub.normalizedWord!.length == maxWordLength) {
-        newBestWord = sub.normalizedWord!;
+      for (final round in snapshot.completedRounds) {
+        final sub = round.submissionsByPlayer[playerId];
+        if (sub != null &&
+            sub.normalizedWord != null &&
+            sub.normalizedWord!.length == maxWordLength) {
+          newBestWord = sub.normalizedWord!;
+          break;
+        }
       }
     }
 
-    return profile.copyWith(
-      xp: newXp,
-      level: newLevel,
-      pr: newPr,
-      rank: newRank,
-      currentWinStreak: winStreak,
-      bestWinStreak: max(profile.bestWinStreak, winStreak),
-      matchesPlayed: newMatchesPlayed,
-      matchesWon: newMatchesWon,
-      matchesLost: newMatchesLost,
-      bestScore: newBestScore,
-      bestWord: newBestWord,
-      totalWordsFound: profile.totalWordsFound + 1,
-      totalTiebreakVictories:
-          profile.totalTiebreakVictories + (isTiebreakVictory ? 1 : 0),
+    return (
+      profile: profile.copyWith(
+        xp: newXp,
+        level: newLevel,
+        pr: newPr,
+        rank: newRank,
+        currentWinStreak: winStreak,
+        bestWinStreak: max(profile.bestWinStreak, winStreak),
+        matchesPlayed: newMatchesPlayed,
+        matchesWon: newMatchesWon,
+        matchesLost: newMatchesLost,
+        bestScore: newBestScore,
+        bestWord: newBestWord,
+        totalWordsFound: profile.totalWordsFound + wordsFound,
+        totalTiebreakVictories:
+            profile.totalTiebreakVictories + (isTiebreakVictory ? 1 : 0),
+      ),
+      xpGain: xpGain,
     );
   }
 
-  Future<void> _checkAchievements(
+  Future<List<AchievementProgress>> _checkAchievements(
     MatchSnapshot snapshot,
     String playerId,
   ) async {
     final profile = await _storage.loadProfile();
-    if (profile == null) return;
+    if (profile == null) return const <AchievementProgress>[];
 
-    final achievements = await _storage.loadAchievements();
-    final winnerId = snapshot.winnerId;
-    final isVictory = winnerId == playerId;
+    var achievements = await _storage.loadAchievements();
+    if (achievements.isEmpty) {
+      achievements = ProgressionConfig.achievements
+          .map(
+            (c) => AchievementProgress(
+              id: c.id,
+              status: AchievementStatus.locked,
+              progress: 0,
+            ),
+          )
+          .toList();
+    }
     final winStreak = profile.currentWinStreak;
     final tiebreakVictory =
-        snapshot.tiebreak != null &&
-        snapshot.tiebreak!.winnerId == playerId;
+        snapshot.tiebreak != null && snapshot.tiebreak!.winnerId == playerId;
 
+    final unlockedList = <AchievementProgress>[];
     for (final ach in achievements) {
       if (ach.status == AchievementStatus.unlocked) continue;
+      if (!ProgressionConfig.achievements.any((c) => c.id == ach.id)) {
+        continue;
+      }
       final unlocked = AchievementManager.checkAchievementProgress(
         ach,
         currentXp: profile.xp,
@@ -134,18 +173,18 @@ class ProgressionService {
         matchesLocalCount: profile.matchesPlayed,
       );
       if (unlocked) {
-        await _storage.saveAchievement(ach.copyWith(
+        final saved = ach.copyWith(
           status: AchievementStatus.unlocked,
           unlockedAt: DateTime.now(),
-        ));
+        );
+        await _storage.saveAchievement(saved);
+        unlockedList.add(saved);
       }
     }
+    return unlockedList;
   }
 
-  Future<void> _checkChallenges(
-    MatchSnapshot snapshot,
-    String playerId,
-  ) async {
+  Future<void> _checkChallenges(MatchSnapshot snapshot, String playerId) async {
     final profile = await _storage.loadProfile();
     if (profile == null) return;
 
@@ -157,25 +196,38 @@ class ProgressionService {
       maxWordLength: _maxWordLength(snapshot, playerId),
       hasPenalty: _hasPenalty(snapshot, playerId),
       isTiebreakVictory:
-          snapshot.tiebreak != null &&
-          snapshot.tiebreak!.winnerId == playerId,
-      winStreak: profile.currentWinStreak + (snapshot.winnerId == playerId ? 1 : 0),
+          snapshot.tiebreak != null && snapshot.tiebreak!.winnerId == playerId,
+      winStreak: profile.currentWinStreak,
       isAbandon: snapshot.status == MatchStatus.forfeited,
       isAgainstHuman: _isAgainstHuman(snapshot.mode),
     );
 
     final challenges = await _storage.loadChallenges();
     for (final ch in challenges) {
+      if (!ProgressionConfig.challenges.any(
+        (c) =>
+            c.chapterIndex == ch.chapterIndex &&
+            c.challengeIndex == ch.challengeIndex,
+      )) {
+        continue;
+      }
       final config = ProgressionConfig.challenges.firstWhere(
-        (c) => c.chapterIndex == ch.chapterIndex && c.challengeIndex == ch.challengeIndex,
+        (c) =>
+            c.chapterIndex == ch.chapterIndex &&
+            c.challengeIndex == ch.challengeIndex,
       );
       if (ch.status == ChallengeStatus.completed) continue;
-      final conditionMet = ChallengeManager.checkChallengeProgress(ch, matchResult);
+      final conditionMet = ChallengeManager.checkChallengeProgress(
+        ch,
+        matchResult,
+      );
       if (conditionMet) {
-        await _storage.saveChallenge(ch.copyWith(
-          status: ChallengeStatus.completed,
-          progress: config.challengeIndex + 1,
-        ));
+        await _storage.saveChallenge(
+          ch.copyWith(
+            status: ChallengeStatus.completed,
+            progress: config.challengeIndex + 1,
+          ),
+        );
       } else {
         await _storage.saveChallenge(ch.copyWith(progress: 1));
       }
@@ -195,7 +247,7 @@ class ProgressionService {
 
   bool _hasPenalty(MatchSnapshot snapshot, String playerId) {
     for (final round in snapshot.completedRounds) {
-      if (round.penaltiesByPlayer[playerId] ?? 0 > 0) return true;
+      if ((round.penaltiesByPlayer[playerId] ?? 0) > 0) return true;
     }
     return false;
   }

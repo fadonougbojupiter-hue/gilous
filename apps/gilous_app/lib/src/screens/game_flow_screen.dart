@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
-import 'package:gilous_progress/gilous_progress.dart' hide PlayerProfile;
+import 'package:gilous_progress/gilous_progress.dart' as progress;
 
 import '../services/sound_service.dart';
 import '../state/app_state.dart';
@@ -50,7 +50,8 @@ class GameFlowScreen extends ConsumerWidget {
     final now = ui.now ?? DateTime.now().toUtc();
 
     return PopScope(
-      canPop: snap.status == MatchStatus.finished ||
+      canPop:
+          snap.status == MatchStatus.finished ||
           snap.status == MatchStatus.forfeited,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) controller.endMatchSession();
@@ -84,7 +85,9 @@ class GameFlowScreen extends ConsumerWidget {
     final controller = ref.read(localMatchProvider.notifier);
 
     if (ui.showingCoinToss) {
-      final starter = snap.players.firstWhere((p) => p.id == snap.firstPlayerId);
+      final starter = snap.players.firstWhere(
+        (p) => p.id == snap.firstPlayerId,
+      );
       final av = avatarById(starter.avatarId);
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -111,9 +114,8 @@ class GameFlowScreen extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Text(
                     '${starter.pseudo} commence !',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: GilousColors.lemonAccent,
-                        ),
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(color: GilousColors.lemonAccent),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
@@ -137,8 +139,9 @@ class GameFlowScreen extends ConsumerWidget {
     }
 
     if (ui.handoffTargetPlayerId != null) {
-      final target =
-          snap.players.firstWhere((p) => p.id == ui.handoffTargetPlayerId);
+      final target = snap.players.firstWhere(
+        (p) => p.id == ui.handoffTargetPlayerId,
+      );
       final av = avatarById(target.avatarId);
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -168,7 +171,8 @@ class GameFlowScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    ui.handoffReason ?? 'Passez l\'appareil à ${target.pseudo}.',
+                    ui.handoffReason ??
+                        'Passez l\'appareil à ${target.pseudo}.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16),
                   ),
@@ -218,9 +222,11 @@ class GameFlowScreen extends ConsumerWidget {
     }
 
     if (round.phase == RoundPhase.searching) {
-      final active = snap.players
-          .firstWhere((p) => p.id == (ui.activeSearchPlayerId ?? snap.players[0].id));
-      final rem = controller.activeSearchRemaining(now) ??
+      final active = snap.players.firstWhere(
+        (p) => p.id == (ui.activeSearchPlayerId ?? snap.players[0].id),
+      );
+      final rem =
+          controller.activeSearchRemaining(now) ??
           const RulesConfig.provisional().searchDuration;
       return TactileWordSearchView(
         letters: round.letters,
@@ -230,7 +236,11 @@ class GameFlowScreen extends ConsumerWidget {
         isBot: active.pseudo.startsWith('Bot ('),
         onTileTap: () => ref
             .read(soundServiceProvider)
-            .play(GilousSound.tile, enabled: settings.soundsEnabled, volume: settings.soundVolume),
+            .play(
+              GilousSound.tile,
+              enabled: settings.soundsEnabled,
+              volume: settings.soundVolume,
+            ),
         onSubmit: controller.submitLocalWord,
       );
     }
@@ -259,10 +269,12 @@ class GameFlowScreen extends ConsumerWidget {
     const rules = RulesConfig.provisional();
     final rem = rules.letterPickDuration - now.difference(round.phaseStartedAt);
     final safeRem = rem.isNegative ? Duration.zero : rem;
-    final announcer =
-        snap.players.firstWhere((p) => p.id == round.currentAnnouncerId);
-    final chooser =
-        snap.players.firstWhere((p) => p.id == round.currentChooserId);
+    final announcer = snap.players.firstWhere(
+      (p) => p.id == round.currentAnnouncerId,
+    );
+    final chooser = snap.players.firstWhere(
+      (p) => p.id == round.currentChooserId,
+    );
     Player? bot;
     for (final p in snap.players) {
       if (p.pseudo.startsWith('Bot (')) {
@@ -270,8 +282,7 @@ class GameFlowScreen extends ConsumerWidget {
         break;
       }
     }
-    final isBotAnnouncing =
-        bot != null && round.currentAnnouncerId == bot.id;
+    final isBotAnnouncing = bot != null && round.currentAnnouncerId == bot.id;
     final isBotChoosing = bot != null && round.currentChooserId == bot.id;
 
     return Column(
@@ -289,7 +300,9 @@ class GameFlowScreen extends ConsumerWidget {
           spacing: 6,
           runSpacing: 6,
           children: List<Widget>.generate(rules.lettersPerRound, (i) {
-            final letter = i < round.picks.length ? round.picks[i].letter : null;
+            final letter = i < round.picks.length
+                ? round.picks[i].letter
+                : null;
             return LetterTile(letter: letter, size: 42);
           }),
         ),
@@ -299,10 +312,11 @@ class GameFlowScreen extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: (ui.isPenaltyFeedback
-                      ? GilousColors.penaltyRed
-                      : GilousColors.lemonAccent)
-                  .withValues(alpha: 0.18),
+              color:
+                  (ui.isPenaltyFeedback
+                          ? GilousColors.penaltyRed
+                          : GilousColors.lemonAccent)
+                      .withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: ui.isPenaltyFeedback
@@ -334,7 +348,7 @@ class GameFlowScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   if (isBotAnnouncing)
                     Text(
-                      '${bot!.pseudo} réfléchit...',
+                      '${bot.pseudo} réfléchit...',
                       style: Theme.of(context).textTheme.titleLarge,
                     )
                   else
@@ -353,7 +367,8 @@ class GameFlowScreen extends ConsumerWidget {
                 Expanded(
                   child: ElevatedButton(
                     key: const Key('btn_announce_consonant'),
-                    onPressed: () => controller.announce(LetterCategory.consonant),
+                    onPressed: () =>
+                        controller.announce(LetterCategory.consonant),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('Consonne'),
@@ -380,9 +395,8 @@ class GameFlowScreen extends ConsumerWidget {
               child: Text(
                 '${chooser.pseudo} choisit une ${round.currentCategory == LetterCategory.vowel ? 'VOYELLE' : 'CONSONNE'}',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: GilousColors.lemonAccent,
-                    ),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: GilousColors.lemonAccent),
               ),
             ),
           ),
@@ -524,9 +538,9 @@ class _RoundSummaryView extends StatelessWidget {
                 Text(
                   '${allWords.length} mots possibles',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: GilousColors.lemonAccent,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    color: GilousColors.lemonAccent,
+                    fontWeight: FontWeight.w700,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -534,7 +548,9 @@ class _RoundSummaryView extends StatelessWidget {
                   final isPlayerWord = playerWords.values.any(
                     (w) => w == bw.normalizedWord,
                   );
-                  final definition = dictionary.getDefinition(bw.normalizedWord);
+                  final definition = dictionary.getDefinition(
+                    bw.normalizedWord,
+                  );
                   return Card(
                     margin: const EdgeInsets.only(bottom: 6),
                     color: isPlayerWord
@@ -543,8 +559,11 @@ class _RoundSummaryView extends StatelessWidget {
                     child: ListTile(
                       dense: true,
                       leading: isPlayerWord
-                          ? const Icon(Icons.star_rounded,
-                              color: GilousColors.lemonAccent, size: 20)
+                          ? const Icon(
+                              Icons.star_rounded,
+                              color: GilousColors.lemonAccent,
+                              size: 20,
+                            )
                           : null,
                       title: Text(
                         bw.displayWord,
@@ -647,8 +666,7 @@ class _LocalTiebreakView extends ConsumerStatefulWidget {
   final String? feedback;
 
   @override
-  ConsumerState<_LocalTiebreakView> createState() =>
-      _LocalTiebreakViewState();
+  ConsumerState<_LocalTiebreakView> createState() => _LocalTiebreakViewState();
 }
 
 class _LocalTiebreakViewState extends ConsumerState<_LocalTiebreakView> {
@@ -685,8 +703,7 @@ class _LocalTiebreakViewState extends ConsumerState<_LocalTiebreakView> {
                 return ChoiceChip(
                   label: Text(p.pseudo),
                   selected: _selectedPlayerId == p.id,
-                  onSelected: (_) =>
-                      setState(() => _selectedPlayerId = p.id),
+                  onSelected: (_) => setState(() => _selectedPlayerId = p.id),
                 );
               }).toList(),
             )
@@ -698,14 +715,94 @@ class _LocalTiebreakViewState extends ConsumerState<_LocalTiebreakView> {
   }
 }
 
-class _FinalResultsView extends StatelessWidget {
-  const _FinalResultsView({
-    required this.snapshot,
-    required this.onBackHome,
-  });
+class _FinalResultsView extends ConsumerStatefulWidget {
+  const _FinalResultsView({required this.snapshot, required this.onBackHome});
 
   final MatchSnapshot snapshot;
   final VoidCallback onBackHome;
+
+  @override
+  ConsumerState<_FinalResultsView> createState() => _FinalResultsViewState();
+}
+
+class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
+  bool _applied = false;
+  int? _xpGain;
+  bool _progressionError = false;
+
+  MatchSnapshot get snapshot => widget.snapshot;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _applyProgression());
+  }
+
+  Future<void> _applyProgression() async {
+    if (_applied) return;
+    _applied = true;
+    try {
+      final snap = widget.snapshot;
+      final human = snap.players.firstWhere(
+        (p) => !p.pseudo.startsWith('Bot ('),
+        orElse: () => snap.players.first,
+      );
+      final result = await ref
+          .read(progressionServiceProvider)
+          .applyMatchResult(snap, human.id);
+      await ref.read(profileProvider.notifier).refresh();
+      ref.invalidate(challengeProgressProvider);
+      if (!mounted) return;
+      setState(() => _xpGain = result.xpGain);
+      if (result.unlockedAchievements.isNotEmpty) {
+        await _showAchievementsDialog(result.unlockedAchievements);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _progressionError = true);
+    }
+  }
+
+  Future<void> _showAchievementsDialog(
+    List<progress.AchievementProgress> unlocked,
+  ) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Succès débloqué !'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: unlocked.map((a) {
+            final config = progress.ProgressionConfig.achievements.firstWhere(
+              (c) => c.id == a.id,
+              orElse: () => progress.AchievementConfig(
+                id: a.id,
+                title: a.id,
+                description: '',
+                xpReward: 0,
+                rewardType: progress.AchievementRewardType.title,
+              ),
+            );
+            return ListTile(
+              leading: const Icon(
+                Icons.emoji_events_rounded,
+                color: GilousColors.lemonAccent,
+              ),
+              title: Text(config.title),
+              subtitle: Text(config.description),
+            );
+          }).toList(),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Super !'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -733,9 +830,8 @@ class _FinalResultsView extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   winner == null ? 'Match nul !' : '${winner.pseudo} gagne !',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: GilousColors.lemonAccent,
-                      ),
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(color: GilousColors.lemonAccent),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -772,9 +868,32 @@ class _FinalResultsView extends StatelessWidget {
             },
           ),
         ),
+        if (_xpGain != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              '+$_xpGain XP gagnés',
+              key: const Key('xp_gain_label'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: GilousColors.lemonAccent,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
+          ),
+        if (_progressionError)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Progression non enregistrée.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: GilousColors.penaltyRed),
+            ),
+          ),
         ElevatedButton.icon(
           key: const Key('btn_back_home'),
-          onPressed: onBackHome,
+          onPressed: widget.onBackHome,
           icon: const Icon(Icons.home_rounded),
           label: const Text('Retour à l\'accueil'),
         ),

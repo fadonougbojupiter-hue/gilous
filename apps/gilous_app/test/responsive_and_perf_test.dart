@@ -17,86 +17,105 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  test('Performance dictionnaire embarque : chargement < 2 s, validation < 50 ms',
-      () async {
-    final dictFile = File('../../packages/gilous_dict/lib/assets/fr_words_1_9.txt.gz');
-    final tbFile = File('../../packages/gilous_dict/lib/assets/fr_tiebreak.txt.gz');
-    expect(await dictFile.exists(), isTrue);
-
-    final dictBytes = await dictFile.readAsBytes();
-    final tbBytes = await tbFile.readAsBytes();
-
-    final swLoad = Stopwatch()..start();
-    final dict = FrenchDictionary.fromGzipBytes(
-      dictBytes,
-      tiebreakGzipBytes: tbBytes,
-    );
-    swLoad.stop();
-
-    expect(swLoad.elapsedMilliseconds, lessThan(2000));
-    expect(dict.wordCount, greaterThan(100000));
-
-    final swLookup = Stopwatch()..start();
-    for (var i = 0; i < 1000; i++) {
-      dict.containsRaw('éléphant');
-      dict.containsRaw('introuvablexyz');
-    }
-    swLookup.stop();
-    // 2000 validations en moins de 300ms (soit < 0.15ms/mot), 
-    // largement en dessous des 50ms par mot requis en Section 12.
-    expect(swLookup.elapsedMilliseconds, lessThan(300));
-  });
-
-  testWidgets('Mise en page responsive sans debordement mobile et grand ecran',
-      (WidgetTester tester) async {
-    final dict = FrenchDictionary.fromData(
-      wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
-      tiebreakWords: const <String>['MAISON'],
-    );
-
-    for (final size in const <Size>[Size(390, 844), Size(1280, 800)]) {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1.0;
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: <Override>[
-            dictionaryProvider.overrideWith((ref) async => dict),
-          ],
-          child: const GilousApp(),
-        ),
+  test(
+    'Performance dictionnaire embarque : chargement < 2 s, validation < 50 ms',
+    () async {
+      final dictFile = File(
+        '../../packages/gilous_dict/lib/assets/fr_words_1_9.txt.gz',
       );
-      await tester.pumpAndSettle();
-      expect(find.text('Gilous'), findsOneWidget);
+      final tbFile = File(
+        '../../packages/gilous_dict/lib/assets/fr_tiebreak.txt.gz',
+      );
+      expect(await dictFile.exists(), isTrue);
 
-      await tester.tap(find.byKey(const Key('btn_create_match')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SetupMatchScreen), findsOneWidget);
+      final dictBytes = await dictFile.readAsBytes();
+      final tbBytes = await tbFile.readAsBytes();
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      final swLoad = Stopwatch()..start();
+      final dict = FrenchDictionary.fromGzipBytes(
+        dictBytes,
+        tiebreakGzipBytes: tbBytes,
+      );
+      swLoad.stop();
 
-      await tester.tap(find.byKey(const Key('btn_history')));
-      await tester.pumpAndSettle();
-      expect(find.byType(HistoryScreen), findsOneWidget);
+      expect(swLoad.elapsedMilliseconds, lessThan(2000));
+      expect(dict.wordCount, greaterThan(100000));
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      final swLookup = Stopwatch()..start();
+      for (var i = 0; i < 1000; i++) {
+        dict.containsRaw('éléphant');
+        dict.containsRaw('introuvablexyz');
+      }
+      swLookup.stop();
+      // 2000 validations en moins de 300ms (soit < 0.15ms/mot),
+      // largement en dessous des 50ms par mot requis en Section 12.
+      expect(swLookup.elapsedMilliseconds, lessThan(300));
+    },
+  );
 
-      await tester.tap(find.byKey(const Key('btn_settings')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SettingsScreen), findsOneWidget);
+  testWidgets(
+    'Mise en page responsive sans debordement mobile et grand ecran',
+    (WidgetTester tester) async {
+      final dict = FrenchDictionary.fromData(
+        wordsWithDisplay: const <String, String>{'CHAT': 'chat'},
+        tiebreakWords: const <String>['MAISON'],
+      );
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      for (final size in const <Size>[Size(390, 844), Size(1280, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
 
-      await tester.tap(find.text('Joueur 1'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProfileScreen), findsOneWidget);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <Override>[
+              dictionaryProvider.overrideWith((ref) async => dict),
+            ],
+            child: const GilousApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Gilous'), findsOneWidget);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-  }, timeout: const Timeout(Duration(seconds: 30)));
+        await tester.ensureVisible(
+          find.byKey(const Key('btn_create_match')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_create_match')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SetupMatchScreen), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('btn_history')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_history')));
+        await tester.pumpAndSettle();
+        expect(find.byType(HistoryScreen), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('btn_settings')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('btn_settings')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsScreen), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Joueur 1').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Joueur 1').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileScreen), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 }

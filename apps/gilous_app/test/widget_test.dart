@@ -30,6 +30,8 @@ void main() {
 
     // Accueil : bouton Creer une partie actif.
     expect(find.text('Gilous'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('btn_create_match')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('btn_create_match')));
     await tester.pumpAndSettle();
 
@@ -124,6 +126,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verification dans l'historique.
+    await tester.ensureVisible(find.byKey(const Key('btn_history')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('btn_history')));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 manche(s)'), findsOneWidget);

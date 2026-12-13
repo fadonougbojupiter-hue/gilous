@@ -9,8 +9,13 @@ import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 
 import '../services/local_storage_service.dart';
+import '../services/progression_service.dart';
 import '../services/sound_service.dart';
 import 'bot_controller.dart';
+
+final progressionServiceProvider = Provider<ProgressionService>((ref) {
+  return ProgressionService(ref.read(localStorageProvider));
+});
 
 final localStorageProvider = Provider<LocalStorageService>((ref) {
   return LocalStorageService();
@@ -46,15 +51,14 @@ class AppSettings {
     double? musicVolume,
     bool? vibrationsEnabled,
     bool? highContrastTheme,
-  }) =>
-      AppSettings(
-        soundsEnabled: soundsEnabled ?? this.soundsEnabled,
-        musicEnabled: musicEnabled ?? this.musicEnabled,
-        soundVolume: soundVolume ?? this.soundVolume,
-        musicVolume: musicVolume ?? this.musicVolume,
-        vibrationsEnabled: vibrationsEnabled ?? this.vibrationsEnabled,
-        highContrastTheme: highContrastTheme ?? this.highContrastTheme,
-      );
+  }) => AppSettings(
+    soundsEnabled: soundsEnabled ?? this.soundsEnabled,
+    musicEnabled: musicEnabled ?? this.musicEnabled,
+    soundVolume: soundVolume ?? this.soundVolume,
+    musicVolume: musicVolume ?? this.musicVolume,
+    vibrationsEnabled: vibrationsEnabled ?? this.vibrationsEnabled,
+    highContrastTheme: highContrastTheme ?? this.highContrastTheme,
+  );
 }
 
 class SettingsNotifier extends StateNotifier<AppSettings> {
@@ -118,8 +122,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   }
 }
 
-final settingsProvider =
-    StateNotifierProvider<SettingsNotifier, AppSettings>((ref) {
+final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettings>((
+  ref,
+) {
   return SettingsNotifier(ref.read(localStorageProvider));
 });
 
@@ -205,7 +210,8 @@ class PlayerProfile {
       bestScore: bestScore ?? this.bestScore,
       bestWord: bestWord ?? this.bestWord,
       totalWordsFound: totalWordsFound ?? this.totalWordsFound,
-      totalTiebreakVictories: totalTiebreakVictories ?? this.totalTiebreakVictories,
+      totalTiebreakVictories:
+          totalTiebreakVictories ?? this.totalTiebreakVictories,
       unlockedThemeIds: unlockedThemeIds ?? this.unlockedThemeIds,
       unlockedAvatarIds: unlockedAvatarIds ?? this.unlockedAvatarIds,
       unlockedFrameIds: unlockedFrameIds ?? this.unlockedFrameIds,
@@ -254,28 +260,36 @@ class ProfileNotifier extends StateNotifier<PlayerProfile> {
     state = state.copyWith(pseudo: clean, avatarId: avatarId);
     _storage.saveProfile(pseudo: clean, avatarId: avatarId);
   }
+
+  /// Recharge le profil depuis Drift (après progression de fin de match).
+  Future<void> refresh() => _restore();
 }
 
-final profileProvider =
-    StateNotifierProvider<ProfileNotifier, PlayerProfile>((ref) {
+final profileProvider = StateNotifierProvider<ProfileNotifier, PlayerProfile>((
+  ref,
+) {
   return ProfileNotifier(ref.read(localStorageProvider));
 });
 
-final challengeProgressProvider = FutureProvider<List<ChallengeProgress>>((ref) async {
+final challengeProgressProvider = FutureProvider<List<ChallengeProgress>>((
+  ref,
+) async {
   final storage = ref.read(localStorageProvider);
   final challenges = await storage.loadChallenges();
   if (challenges.isNotEmpty) return challenges;
 
   // Initial state: all challenges in progress at 0%
   return ProgressionConfig.challenges
-      .map((c) => ChallengeProgress(
-            chapterIndex: c.chapterIndex,
-            challengeIndex: c.challengeIndex,
-            status: ChallengeStatus.inProgress,
-            progress: 0,
-          ))
+      .map(
+        (c) => ChallengeProgress(
+          chapterIndex: c.chapterIndex,
+          challengeIndex: c.challengeIndex,
+          status: ChallengeStatus.inProgress,
+          progress: 0,
+        ),
+      )
       .toList();
-}).autoDispose;
+});
 
 FrenchDictionary _buildAndWarmDictionary(
   ({Uint8List dictBytes, Uint8List tiebreakBytes}) raw,
@@ -291,10 +305,12 @@ FrenchDictionary _buildAndWarmDictionary(
 /// Charge le dictionnaire hors ligne embarque dans l'application (Section 9)
 /// et pre-construit l'index par signature en isolat pour garder l'UI fluide.
 final dictionaryProvider = FutureProvider<FrenchDictionary>((ref) async {
-  final dictData = await rootBundle
-      .load('packages/gilous_dict/assets/fr_words_1_9.txt.gz');
-  final tbData = await rootBundle
-      .load('packages/gilous_dict/assets/fr_tiebreak.txt.gz');
+  final dictData = await rootBundle.load(
+    'packages/gilous_dict/assets/fr_words_1_9.txt.gz',
+  );
+  final tbData = await rootBundle.load(
+    'packages/gilous_dict/assets/fr_tiebreak.txt.gz',
+  );
   return compute(_buildAndWarmDictionary, (
     dictBytes: dictData.buffer.asUint8List(),
     tiebreakBytes: tbData.buffer.asUint8List(),
@@ -305,12 +321,12 @@ final savedActiveMatchProvider = StateProvider<MatchSnapshot?>((ref) => null);
 
 final localHistoryProvider =
     StateNotifierProvider<LocalHistoryNotifier, List<MatchSnapshot>>((ref) {
-  return LocalHistoryNotifier(ref, ref.read(localStorageProvider));
-});
+      return LocalHistoryNotifier(ref, ref.read(localStorageProvider));
+    });
 
 class LocalHistoryNotifier extends StateNotifier<List<MatchSnapshot>> {
   LocalHistoryNotifier(this._ref, this._storage)
-      : super(const <MatchSnapshot>[]) {
+    : super(const <MatchSnapshot>[]) {
     _restore();
   }
 
@@ -339,8 +355,9 @@ class LocalHistoryNotifier extends StateNotifier<List<MatchSnapshot>> {
   int importJson(String raw) {
     final parsed = LocalStorageService.parseHistoryJson(raw);
     final existingIds = state.map((m) => m.matchId).toSet();
-    final added =
-        parsed.where((m) => !existingIds.contains(m.matchId)).toList();
+    final added = parsed
+        .where((m) => !existingIds.contains(m.matchId))
+        .toList();
     if (added.isNotEmpty) {
       state = <MatchSnapshot>[...added, ...state];
       _storage.saveHistory(state);
@@ -386,7 +403,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
   void _playSound(GilousSound sound) {
     final settings = _ref.read(settingsProvider);
-    _ref.read(soundServiceProvider).play(
+    _ref
+        .read(soundServiceProvider)
+        .play(
           sound,
           enabled: settings.soundsEnabled,
           volume: settings.soundVolume,
@@ -455,11 +474,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
-    state = LocalMatchUiState(
-      snapshot: snap,
-      showingCoinToss: true,
-      now: now,
-    );
+    state = LocalMatchUiState(snapshot: snap, showingCoinToss: true, now: now);
     _pumpBot();
   }
 
@@ -497,7 +512,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         now: now,
       );
     } else {
-        state = LocalMatchUiState(snapshot: snap, now: now);
+      state = LocalMatchUiState(snapshot: snap, now: now);
     }
     _startTicker();
     _pumpBot();
@@ -576,7 +591,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
       final now = DateTime.now().toUtc();
       final round = engine.currentRound;
-      final isLocalSearching = engine.status == MatchStatus.playing &&
+      final isLocalSearching =
+          engine.status == MatchStatus.playing &&
           round != null &&
           round.phase == RoundPhase.searching;
       if (isLocalSearching &&
@@ -618,8 +634,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
         activeSearchPlayerId: cur.activeSearchPlayerId,
         feedbackMessage: cur.feedbackMessage,
         isPenaltyFeedback: cur.isPenaltyFeedback,
-          now: now,
-        );
+        now: now,
+      );
       _pumpBot();
     });
   }
@@ -717,7 +733,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   Duration? activeSearchRemaining(DateTime now) {
     final engine = _engine;
     if (engine == null || _searchPhaseStartOverride == null) return null;
-    final rem = engine.rules.searchDuration -
+    final rem =
+        engine.rules.searchDuration -
         now.difference(_searchPhaseStartOverride!);
     return rem.isNegative ? Duration.zero : rem;
   }
@@ -771,7 +788,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     _checkHistory(snap);
     state = LocalMatchUiState(
       snapshot: snap,
-      feedbackMessage: snap.status == MatchStatus.finished ||
+      feedbackMessage:
+          snap.status == MatchStatus.finished ||
               snap.status == MatchStatus.forfeited
           ? null
           : res.message,
@@ -820,7 +838,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final snap = engine.snapshot();
     _persistOnPhaseChange(snap);
     _checkHistory(snap);
-    final stillSearching = snap.status == MatchStatus.playing &&
+    final stillSearching =
+        snap.status == MatchStatus.playing &&
         snap.currentRound?.phase == RoundPhase.searching;
     state = LocalMatchUiState(
       snapshot: snap,
@@ -837,7 +856,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   }
 
   void _persistOnPhaseChange(MatchSnapshot snap) {
-    final isDone = snap.status == MatchStatus.finished ||
+    final isDone =
+        snap.status == MatchStatus.finished ||
         snap.status == MatchStatus.forfeited;
     if (isDone) {
       _lastSavedPhaseKey = null;
@@ -885,5 +905,5 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
 final localMatchProvider =
     StateNotifierProvider<LocalMatchController, LocalMatchUiState?>((ref) {
-  return LocalMatchController(ref);
-});
+      return LocalMatchController(ref);
+    });

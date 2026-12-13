@@ -33,6 +33,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Gilous'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('btn_vs_bot')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('btn_vs_bot')));
     await tester.pumpAndSettle();
 
@@ -133,6 +135,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Historique: contre le bot, niveau 3.
+    await tester.ensureVisible(find.byKey(const Key('btn_history')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('btn_history')));
     await tester.pumpAndSettle();
     expect(find.textContaining('contre le bot, niveau 3'), findsOneWidget);
