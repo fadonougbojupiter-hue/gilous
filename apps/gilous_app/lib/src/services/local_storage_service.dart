@@ -1,25 +1,56 @@
 import 'dart:convert';
 
 import 'package:gilous_engine/gilous_engine.dart';
+import 'package:gilous_progress/gilous_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persistance locale multiplateforme (Android, iOS, Windows, macOS, Web).
+/// Utilise Drift/SQLite comme stockage principal, avec migration depuis SharedPreferences.
 class LocalStorageService {
   static const String _kSettingsKey = 'gilous_settings_v1';
   static const String _kProfileKey = 'gilous_profile_v1';
   static const String _kHistoryKey = 'gilous_history_v1';
   static const String _kActiveMatchKey = 'gilous_active_match_v1';
+  static const String _kMigrationDoneKey = 'gilous_migration_v1';
 
-  Future<SharedPreferences?> _prefs() async {
+  final ProgressDatabase _db = ProgressDatabase();
+  SharedPreferences? _prefs;
+
+  Future<SharedPreferences?> _getPrefs() async {
     try {
-      return await SharedPreferences.getInstance();
+      _prefs ??= await SharedPreferences.getInstance();
+      return _prefs;
     } catch (_) {
       return null;
     }
   }
 
+  /// Effectue la migration SharedPreferences -> Drift une seule fois au premier lancement.
+  Future<void> _maybeMigrate() async {
+    final p = await _getPrefs();
+    if (p == null) return;
+
+    final done = p.getBool(_kMigrationDoneKey) ?? false;
+    if (done) return;
+
+    final profileJson = p.getString(_kProfileKey);
+    final settingsJson = p.getString(_kSettingsKey);
+    final historyJson = p.getString(_kHistoryKey);
+    final activeMatchJson = p.getString(_kActiveMatchKey);
+
+    await _db.migrateFromSharedPrefs(
+      profileJson: profileJson,
+      settingsJson: settingsJson,
+      historyJson: historyJson,
+      activeMatchJson: activeMatchJson,
+    );
+
+    await p.setBool(_kMigrationDoneKey, true);
+  }
+
   Future<({bool sounds, bool music, double soundVolume, double musicVolume, bool vibrations, bool highContrast})> loadSettings() async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     final raw = p?.getString(_kSettingsKey);
     if (raw == null) {
       return (sounds: true, music: true, soundVolume: 1.0, musicVolume: 0.8, vibrations: true, highContrast: false);
@@ -47,7 +78,8 @@ class LocalStorageService {
     required bool vibrations,
     required bool highContrast,
   }) async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     await p?.setString(
       _kSettingsKey,
       jsonEncode(<String, dynamic>{
@@ -61,9 +93,14 @@ class LocalStorageService {
     );
   }
 
-
   Future<({String pseudo, int avatarId})> loadProfile() async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final profile = await _db.loadProfile();
+    if (profile != null) {
+      return (pseudo: profile.pseudo, avatarId: profile.avatarId);
+    }
+    // Fallback to shared_preferences if DB empty
+    final p = await _getPrefs();
     final raw = p?.getString(_kProfileKey);
     if (raw == null) return (pseudo: 'Joueur 1', avatarId: 1);
     try {
@@ -81,7 +118,8 @@ class LocalStorageService {
     required String pseudo,
     required int avatarId,
   }) async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     await p?.setString(
       _kProfileKey,
       jsonEncode(<String, dynamic>{
@@ -89,10 +127,40 @@ class LocalStorageService {
         'avatarId': avatarId,
       }),
     );
+
+    // Also save to Drift DB for progression
+    await _db.saveProfile(
+      PlayerProfile(
+        pseudo: pseudo,
+        avatarId: avatarId,
+        frameId: 1,
+        titleId: 1,
+        themeId: 1,
+        xp: 0,
+        level: 1,
+        pr: 0,
+        rank: PlayerRank.bronze,
+        currentWinStreak: 0,
+        bestWinStreak: 0,
+        matchesPlayed: 0,
+        matchesWon: 0,
+        matchesLost: 0,
+        bestScore: 0,
+        bestWord: '',
+        totalWordsFound: 0,
+        totalTiebreakVictories: 0,
+        unlockedThemeIds: const {},
+        unlockedAvatarIds: const {},
+        unlockedFrameIds: const {},
+        unlockedTitleIds: const {},
+        unlockedEffectIds: const {},
+      ),
+    );
   }
 
   Future<List<MatchSnapshot>> loadHistory() async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     final raw = p?.getString(_kHistoryKey);
     if (raw == null) return const <MatchSnapshot>[];
     try {
@@ -103,12 +171,14 @@ class LocalStorageService {
   }
 
   Future<void> saveHistory(List<MatchSnapshot> matches) async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     await p?.setString(_kHistoryKey, exportHistoryJson(matches));
   }
 
   Future<MatchSnapshot?> loadActiveMatch() async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     final raw = p?.getString(_kActiveMatchKey);
     if (raw == null) return null;
     try {
@@ -120,7 +190,8 @@ class LocalStorageService {
   }
 
   Future<void> saveActiveMatch(MatchSnapshot? snapshot) async {
-    final p = await _prefs();
+    await _maybeMigrate();
+    final p = await _getPrefs();
     if (p == null) return;
     if (snapshot == null) {
       await p.remove(_kActiveMatchKey);
