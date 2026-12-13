@@ -4,7 +4,7 @@ Pipeline reproductible de generation du dictionnaire francais (Section 9).
 Source : Wiktionnaire francais (export wiktextract kaikki.org, licence CC BY-SA).
 
 Usage :
-  python tools/build_dict/build_dict.py --input tmp/kaikki-french.jsonl.gz
+  python tools/build_dict/build_dict.py --input tmp/kaikki-frwiktionary.jsonl.gz
 """
 
 from __future__ import annotations
@@ -113,24 +113,86 @@ def has_forbidden_sense_tags(entry: dict) -> bool:
     return all_forbidden
 
 
-def extract_definitions(entry: dict) -> list[str]:
-    """Extrait les définitions (glosses) depuis les sens de l'entrée."""
+def _is_trivial_gloss(gloss: str, raw_word: str) -> bool:
+    """Vrai si la glose est juste le mot lui-meme (ex: "goitre" pour goitre)."""
+    g = gloss.strip().strip(".")
+    if not g or " " in g:
+        return False
+    ng = normalize_word(g)
+    nw = normalize_word(raw_word)
+    return ng is not None and nw is not None and ng == nw
+
+
+def _tag_phrase(tags: set) -> str:
+    parts: list[str] = []
+    if "participle" in tags:
+        parts.append("Participe passé")
+    if "feminine" in tags:
+        parts.append("féminin")
+    elif "masculine" in tags:
+        parts.append("masculin")
+    if "comparative" in tags:
+        parts.append("comparatif")
+    if "superlative" in tags:
+        parts.append("superlatif")
+    if "plural" in tags:
+        parts.append("pluriel")
+    elif "singular" in tags:
+        parts.append("singulier")
+    return " ".join(parts)
+
+
+def _form_of_definition(sense: dict) -> str | None:
+    """Synthese FR d'une definition de forme depuis les tags et le mot source."""
+    targets = sense.get("form_of") or sense.get("alt_of") or []
+    target = ""
+    if targets and isinstance(targets[0], dict):
+        target = targets[0].get("word", "")
+    if not target:
+        return None
+    phrase = _tag_phrase(set(sense.get("tags") or []))
+    if not phrase:
+        phrase = "Forme"
+    return f"{phrase} de {target}."
+
+
+def form_tags_definition(tags: set, lemma: str) -> str | None:
+    """Definition FR generee pour une forme flechie d'un lemme."""
+    phrase = _tag_phrase(tags)
+    if not phrase or not lemma:
+        return None
+    return f"{phrase} de {lemma}."
+
+
+def extract_definitions(entry: dict, raw_word: str = "") -> list[str]:
+    """Extrait les définitions (glosses) depuis les sens de l'entrée.
+
+    Les sens "form-of" sont inclus : dans l'edition francaise du
+    Wiktionnaire, leur glose est deja une definition complete
+    (ex: "Participe passé féminin singulier du verbe itérer.").
+    Les gloses triviales (mot repete) sont ignorees.
+    """
     senses = entry.get("senses") or []
     definitions: list[str] = []
+    rare_sans_forme = RARE_OR_NONSTANDARD_TAGS - {"form-of"}
     for sense in senses:
         tags = set(sense.get("tags") or [])
-        if tags & (FORBIDDEN_TAGS | RARE_OR_NONSTANDARD_TAGS):
-            continue
-        if sense.get("form_of") or sense.get("alt_of"):
+        if tags & (FORBIDDEN_TAGS | rare_sans_forme):
             continue
         glosses = sense.get("glosses") or sense.get("definitions") or []
         if isinstance(glosses, str):
             glosses = [glosses]
+        kept = []
         for gloss in glosses:
             if gloss and isinstance(gloss, str):
-                definitions.append(gloss.strip())
-                if len(definitions) >= 3:
-                    break
+                g = gloss.strip()
+                if g and not _is_trivial_gloss(g, raw_word):
+                    kept.append(g)
+        if not kept and (sense.get("form_of") or sense.get("alt_of")):
+            synth = _form_of_definition(sense)
+            if synth:
+                kept.append(synth)
+        definitions.extend(kept)
         if len(definitions) >= 3:
             break
     return definitions[:3]
@@ -183,6 +245,13 @@ def build_dictionary(
     words: dict[str, tuple[int, str]] = {}
     tiebreak_scores: dict[str, int] = {}
     definitions: dict[str, list[str]] = {}
+    def_priority: dict[str, int] = {}
+
+    def set_definition(norm: str, defs: list[str], priority: int) -> None:
+        # Priorite : entree propre (3) > forme generee (1) > fallback (0).
+        if defs and priority > def_priority.get(norm, -1):
+            definitions[norm] = defs
+            def_priority[norm] = priority
 
     opener = gzip.open if input_path.suffix == ".gz" else open
     print(f"Lecture de {input_path}...", flush=True)
@@ -206,7 +275,7 @@ def build_dictionary(
             if not raw_word or raw_word[0].isupper():
                 continue
             norm = normalize_word(raw_word)
-            defs = extract_definitions(entry)
+            defs = extract_definitions(entry, raw_word)
             if norm and 2 <= len(norm) <= 9:
                 # Garde la forme d'affichage la plus courte / premiere en ordre alpha
                 current = words.get(norm)
@@ -215,8 +284,9 @@ def build_dictionary(
                 tb_score = tiebreak_commonness_score(entry, norm)
                 if tb_score > tiebreak_scores.get(norm, 0):
                     tiebreak_scores[norm] = tb_score
-                if norm not in definitions:
-                    definitions[norm] = defs or [fallback_definition(entry, norm)]
+                set_definition(
+                    norm, defs or [fallback_definition(entry, norm)], 3 if defs else 0
+                )
 
             # Formes flechies (pluriels, feminins, conjugaisons)
             for form_obj in entry.get("forms") or []:
@@ -229,10 +299,13 @@ def build_dictionary(
                     current = words.get(fnorm)
                     if current is None or form_raw < current[1]:
                         words[fnorm] = (0, form_raw)
-                    if fnorm not in definitions and defs:
-                        definitions[fnorm] = defs
-                    if fnorm not in definitions and not defs:
-                        definitions[fnorm] = [fallback_definition(entry, fnorm)]
+                    form_def = form_tags_definition(ftags, raw_word)
+                    if form_def:
+                        set_definition(fnorm, [form_def], 1)
+                    elif defs:
+                        set_definition(fnorm, defs, 1)
+                    else:
+                        set_definition(fnorm, [fallback_definition(entry, fnorm)], 0)
 
     inclusions = load_word_list(inclusions_path)
     exclusions = load_word_list(exclusions_path)
@@ -240,8 +313,7 @@ def build_dictionary(
         norm = normalize_word(w)
         if norm and 1 <= len(norm) <= 9:
             words[norm] = (0, w)
-            if norm not in definitions:
-                definitions[norm] = [fallback_definition({}, norm)]
+            set_definition(norm, [fallback_definition({}, norm)], 0)
     for w in exclusions:
         norm = normalize_word(w)
         if norm:
@@ -303,7 +375,7 @@ def main() -> int:
     parser.add_argument(
         "--input",
         type=Path,
-        default=root / "tmp" / "kaikki-french.jsonl.gz",
+        default=root / "tmp" / "kaikki-frwiktionary.jsonl.gz",
     )
     parser.add_argument(
         "--out-dict",

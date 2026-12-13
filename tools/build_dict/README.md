@@ -1,6 +1,6 @@
 # Pipeline de génération du dictionnaire (`tools/build_dict`)
 
-- **Source** : Wiktionnaire français via export `wiktextract` (`kaikki.org-dictionary-French.jsonl.gz`), licence **CC BY-SA**.
+- **Source** : Wiktionnaire français (édition FR) via export `wiktextract` kaikki.org (`frwiktionary/Français/kaikki.org-dictionary-Français.jsonl.gz`), licence **CC BY-SA**. Attention : `dictionary/French/...` est l'édition anglaise (gloses en anglais) — ne pas utiliser pour les définitions.
 - **Règles appliquées** (section 9) :
   - Entrées `lang_code == "fr"`, natures grammaticales valides (noms communs, verbes, adjectifs, adverbes, prépositions, etc.) et formes fléchies associées.
   - Exclusion des noms propres, prénoms, sigles, abréviations, symboles, entrées à majuscule initiale, locutions avec espace/tiret/apostrophe.
@@ -11,6 +11,6 @@
 ## Régénération
 
 ```bash
-curl -L -o tmp/kaikki-french.jsonl.gz https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl.gz
-python tools/build_dict/build_dict.py --input tmp/kaikki-french.jsonl.gz
+curl -L -o tmp/kaikki-frwiktionary.jsonl.gz "https://kaikki.org/frwiktionary/Français/kaikki.org-dictionary-Français.jsonl.gz"
+python tools/build_dict/build_dict.py --input tmp/kaikki-frwiktionary.jsonl.gz
 ```

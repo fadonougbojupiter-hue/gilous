@@ -61,3 +61,33 @@ WEEKEND
 # LAURENT (conjugaison), THE (the), PART, PLACE, CASE, POINT, QUESTION, LOT,
 # SERVICE, CAR, MINUTE, PARENT, FACE, OFFICE, ART, CHANGE, MOMENT, AIR,
 # FORCE, TABLE, ISSUE, USER (verbe user).
+
+# Ajouts edition frwiktionary (2026-12-13) : prenoms, nom propre et
+# anglicismes presents dans la source FR, sondes dans le dictionnaire
+# genere et retires pour la liste de controle (tache b).
+LYON
+PAUL
+PHILIPPE
+MOHAMED
+SOPHIE
+THOMAS
+DAVID
+FREDERIC
+MARTINE
+CAROLINE
+YOU
+CAT
+UPLOAD
+LOGIN
+BAD
+GAME
+TEAM
+TIME
+NIGHT
+WEEK
+HOME
+MOTHER
+AREA
+STORY
+SIDE
+HOUR

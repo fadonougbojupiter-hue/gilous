@@ -15,15 +15,34 @@ class CollectionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Collection')),
       body: ResponsiveBody(
-        child: ListView.builder(
+        child: ListView(
           padding: const EdgeInsets.all(16),
-          itemCount: progress.ProgressionConfig.themes.length,
-          itemBuilder: (context, index) {
-            final theme = progress.ProgressionConfig.themes[index];
-            final unlocked =
-                theme.unlocked || profile.unlockedThemeIds.contains(theme.id);
-            return _ThemeCard(theme: theme, unlocked: unlocked);
-          },
+          children: <Widget>[
+            ElevatedButton.icon(
+              key: const Key('btn_unlock_all_dev'),
+              onPressed: () async {
+                await ref.read(profileProvider.notifier).unlockAllDev();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Mode Dev : tous les thèmes et avatars sont débloqués.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.lock_open_rounded),
+              label: const Text('Tout débloquer (Mode Dev)'),
+            ),
+            const SizedBox(height: 16),
+            for (final theme in progress.ProgressionConfig.themes)
+              _ThemeCard(
+                theme: theme,
+                unlocked: theme.unlocked ||
+                    profile.unlockedThemeIds.contains(theme.id),
+              ),
+          ],
         ),
       ),
     );

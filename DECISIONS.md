@@ -32,3 +32,12 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 
 - Web : Drift natif (dart:ffi) ne compile pas pour le Web. Export conditionnel dans gilous_progress.dart : database_web.dart (stub memoire, meme API ProgressDatabase) par defaut, database.dart Drift si dart.library.io. La persistance Web complete (WasmDatabase + sqlite3.wasm) reste a faire si besoin.
 - Builds release verifies localement : APK Android, Windows x64, Web (--base-href /gilous/). Workflow deploy-web.yml deja pret (Pages).
+
+## 24. Dictionnaire FR + bouton Mode Dev (2026-12-13)
+- Source dictionnaire : edition francaise kaikki.org (frwiktionary/Français) ;
+  l'ancienne source dictionary/French etait l'edition anglaise (gloses EN).
+- build_dict.py : sens form-of inclus, gloses triviales (mot lui-meme) filtrees,
+  definitions de formes synthetisees depuis les tags (ex. Participe passe feminin de X).
+- 26 mots ajoutes a exclusions.txt (prenoms, LYON, anglicismes) apres sondage.
+- Bouton Mode Dev dans Collection : unlockAllDev() persiste themes+avatars en Drift
+  (kinds 1/2) ; loadProfile() remonte desormais les unlocks Drift dans le profil.

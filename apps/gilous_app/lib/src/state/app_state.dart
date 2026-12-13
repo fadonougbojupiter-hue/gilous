@@ -9,6 +9,7 @@ import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 
 import '../services/local_storage_service.dart';
+import '../theme/gilous_theme.dart';
 import '../services/progression_service.dart';
 import '../services/sound_service.dart';
 import 'bot_controller.dart';
@@ -259,6 +260,33 @@ class ProfileNotifier extends StateNotifier<PlayerProfile> {
     final clean = pseudo.trim().isEmpty ? 'Joueur 1' : pseudo.trim();
     state = state.copyWith(pseudo: clean, avatarId: avatarId);
     _storage.saveProfile(pseudo: clean, avatarId: avatarId);
+  }
+
+  /// Mode Dev : debloque tous les themes et avatars, persistance Drift.
+  /// Permet de tester l'apparence de chaque theme sans jouer.
+  Future<void> unlockAllDev() async {
+    await _storage.saveProfile(pseudo: state.pseudo, avatarId: state.avatarId);
+    final now = DateTime.now();
+    final themeIds = ProgressionConfig.themes.map((t) => t.id).toSet();
+    final avatarIds = gilousAvatars.map((a) => a.id).toSet();
+    for (final id in themeIds) {
+      await _storage.saveUnlock(
+        kind: LocalStorageService.unlockKindTheme,
+        rewardId: id,
+        unlockedAt: now,
+      );
+    }
+    for (final id in avatarIds) {
+      await _storage.saveUnlock(
+        kind: LocalStorageService.unlockKindAvatar,
+        rewardId: id,
+        unlockedAt: now,
+      );
+    }
+    state = state.copyWith(
+      unlockedThemeIds: {...state.unlockedThemeIds, ...themeIds},
+      unlockedAvatarIds: {...state.unlockedAvatarIds, ...avatarIds},
+    );
   }
 
   /// Recharge le profil depuis Drift (après progression de fin de match).

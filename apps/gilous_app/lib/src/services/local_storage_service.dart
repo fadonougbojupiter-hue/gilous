@@ -13,6 +13,22 @@ class LocalStorageService {
   static const String _kActiveMatchKey = 'gilous_active_match_v1';
   static const String _kMigrationDoneKey = 'gilous_migration_v1';
 
+  /// Kinds de debloquage Drift (table unlocks) : theme / avatar.
+  static const int unlockKindTheme = 1;
+  static const int unlockKindAvatar = 2;
+
+  static Set<int> _parseUnlockIds(Set<String> raw) {
+    final out = <int>{};
+    for (final entry in raw) {
+      final parts = entry.split(':');
+      if (parts.length == 2) {
+        final id = int.tryParse(parts[1]);
+        if (id != null) out.add(id);
+      }
+    }
+    return out;
+  }
+
   final ProgressDatabase _db = ProgressDatabase();
   SharedPreferences? _prefs;
 
@@ -97,7 +113,12 @@ class LocalStorageService {
     await _maybeMigrate();
     final profile = await _db.loadProfile();
     if (profile != null) {
-      return profile;
+      final themes = await _db.loadUnlockIds(unlockKindTheme);
+      final avatars = await _db.loadUnlockIds(unlockKindAvatar);
+      return profile.copyWith(
+        unlockedThemeIds: _parseUnlockIds(themes),
+        unlockedAvatarIds: _parseUnlockIds(avatars),
+      );
     }
     // Fallback to shared_preferences if DB empty
     final p = await _getPrefs();

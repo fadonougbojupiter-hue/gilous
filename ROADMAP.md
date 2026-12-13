@@ -172,3 +172,8 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 
 - APK release, Windows release et Web release generes et testes localement.
 - Reste : persistance Drift complete sur Web (WasmDatabase) si la version Web doit conserver la progression entre sessions.
+
+## Dictionnaire FR + Mode Dev (2026-12-13)
+- Definitions FR corrigees (source frwiktionary), formes completes, 0 definition triviale.
+- Bouton Tout debloquer (Mode Dev) dans Collection pour tester les themes.
+- Build APK differe sur instruction utilisateur (autres modifications a venir).
