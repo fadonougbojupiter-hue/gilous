@@ -896,7 +896,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
             Row(
               children: <Widget>[
                 const Icon(
-                  Icons.extension_rounded,
+                  Icons.smart_toy,
                   color: GilousColors.lemonAccent,
                 ),
                 const SizedBox(width: 8),
@@ -991,7 +991,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                         ),
                       );
                     },
-              icon: const Icon(Icons.extension_rounded),
+              icon: const Icon(Icons.smart_toy),
               label: const Text('Lancer contre le bot'),
             ),
           ],

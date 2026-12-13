@@ -137,6 +137,14 @@ class FrenchDictionary {
 
   int get wordCount => _words.length;
   int get tiebreakCount => _tiebreakWords.length;
+
+  /// Mots de departage de la longueur donnee (epreuves v3 : 9 lettres).
+  List<String> tiebreakWordsOfLength(int length) =>
+      _tiebreakWords.where((w) => w.length == length).toList(growable: false);
+
+  /// Mots du dictionnaire principal de la longueur donnee (repli departage).
+  List<String> wordsOfLength(int length) =>
+      _wordSet.where((w) => w.length == length).toList(growable: false);
   int get signatureCount {
     _ensureSignatureIndex();
     return _sigKeys!.length;

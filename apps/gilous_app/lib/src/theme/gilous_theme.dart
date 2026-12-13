@@ -24,7 +24,7 @@ class GilousAvatar {
 
 /// 12 avatars locaux (Section 3.1 & 5).
 const List<GilousAvatar> gilousAvatars = <GilousAvatar>[
-  GilousAvatar(0, 'Bot', Icons.extension_rounded, GilousColors.lemonAccent),
+  GilousAvatar(0, 'Bot', Icons.smart_toy, GilousColors.lemonAccent),
   GilousAvatar(1, 'Étoile', Icons.star_rounded, Color(0xFFF7E03C)),
   GilousAvatar(2, 'Éclair', Icons.bolt_rounded, Color(0xFFFF9F43)),
   GilousAvatar(3, 'Plume', Icons.edit_rounded, Color(0xFF54A0FF)),

@@ -8,6 +8,7 @@ class FrenchDictionaryLoaderIo {
     required File dictFile,
     File? tiebreakFile,
     File? displayWordsFile,
+    File? definitionsFile,
   }) async {
     final dictBytes = await dictFile.readAsBytes();
     final tbBytes =
@@ -18,10 +19,15 @@ class FrenchDictionaryLoaderIo {
         displayWordsFile != null && await displayWordsFile.exists()
             ? await displayWordsFile.readAsBytes()
             : null;
+    final defBytes =
+        definitionsFile != null && await definitionsFile.exists()
+            ? await definitionsFile.readAsBytes()
+            : null;
     return FrenchDictionary.fromGzipBytes(
       dictBytes,
       tiebreakGzipBytes: tbBytes,
       displayWordsGzipBytes: dwBytes,
+      definitionsGzipBytes: defBytes,
     );
   }
 }

@@ -291,6 +291,8 @@ class TiebreakTrial {
     required this.number,
     required this.letters,
     required this.startedAt,
+    this.targetWord,
+    this.duration = const Duration(minutes: 3),
     this.endedAt,
     this.winnerId,
     this.attempts = const <TiebreakAttempt>[],
@@ -301,11 +303,15 @@ class TiebreakTrial {
   final DateTime startedAt;
   final DateTime? endedAt;
   final String? winnerId;
+  final String? targetWord; // mot de 9 lettres a retrouver, revele apres l'epreuve
+  final Duration duration; // duree de l'epreuve (3 min, 30 s en epreuve 3)
   final List<TiebreakAttempt> attempts;
 
   TiebreakTrial copyWith({
     DateTime? endedAt,
     String? winnerId,
+    String? targetWord,
+    Duration? duration,
     List<TiebreakAttempt>? attempts,
   }) =>
       TiebreakTrial(
@@ -314,16 +320,20 @@ class TiebreakTrial {
         startedAt: startedAt,
         endedAt: endedAt ?? this.endedAt,
         winnerId: winnerId ?? this.winnerId,
+        targetWord: targetWord ?? this.targetWord,
+        duration: duration ?? this.duration,
         attempts: attempts ?? this.attempts,
       );
 
-  Map<String, dynamic> toJson({bool maskAttempts = false}) =>
+  Map<String, dynamic> toJson({bool maskAttempts = false, bool hideTargetWord = false}) =>
       <String, dynamic>{
         'number': number,
         'letters': letters,
         'startedAt': startedAt.toUtc().toIso8601String(),
         'endedAt': endedAt?.toUtc().toIso8601String(),
         'winnerId': winnerId,
+        'targetWord': hideTargetWord ? null : targetWord,
+        'durationSeconds': duration.inSeconds,
         'attempts': attempts
             .map((a) => (maskAttempts ? a.masked() : a).toJson())
             .toList(),
@@ -337,6 +347,8 @@ class TiebreakTrial {
             ? null
             : DateTime.parse(json['endedAt'] as String).toUtc(),
         winnerId: json['winnerId'] as String?,
+        targetWord: json['targetWord'] as String?,
+        duration: Duration(seconds: (json['durationSeconds'] as num?)?.toInt() ?? 180),
         attempts: json['attempts'] == null
             ? const <TiebreakAttempt>[]
             : (json['attempts'] as List)
@@ -374,6 +386,7 @@ class TiebreakState {
         for (var i = 0; i < trials.length; i++)
           trials[i].toJson(
             maskAttempts: hideTarget && i == lastIndex && !isResolved,
+            hideTargetWord: hideTarget && i == lastIndex && !isResolved,
           ),
       ],
     };

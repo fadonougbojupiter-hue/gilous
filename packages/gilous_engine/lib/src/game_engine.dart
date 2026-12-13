@@ -226,7 +226,7 @@ class GameEngine {
         : RulesConfig.isConsonant(letter);
 
     if (!isCorrectCategory) {
-      // Annexe A2 : lettre refusee, -3 points, le joueur rechoisit dans le temps restant.
+      // Annexe A2 : lettre refusee, penalite de la config (-1 pt), le joueur rechoisit dans le temps restant.
       final penalties = Map<String, int>.from(round.penaltiesByPlayer);
       penalties[playerId] =
           (penalties[playerId] ?? 0) + rules.wrongCategoryPenalty;
@@ -265,7 +265,15 @@ class GameEngine {
     required String letter,
     required LetterSource source,
     required DateTime now,
+    int penalty = 0,
   }) {
+    final chooserId = round.currentChooserId!;
+    var penalties = round.penaltiesByPlayer;
+    if (penalty != 0) {
+      penalties = Map<String, int>.from(round.penaltiesByPlayer);
+      penalties[chooserId] = (penalties[chooserId] ?? 0) + penalty;
+      _totalScores[chooserId] = (_totalScores[chooserId] ?? 0) + penalty;
+    }
     final nextOrder = round.picks.length + 1;
     final updatedPicks = List<LetterPick>.from(round.picks)
       ..add(
@@ -277,7 +285,7 @@ class GameEngine {
           chooserId: round.currentChooserId!,
           letter: letter,
           source: source,
-          penalty: 0,
+          penalty: penalty,
         ),
       );
 
@@ -288,7 +296,7 @@ class GameEngine {
         phase: RoundPhase.searching,
         phaseStartedAt: now,
         picks: updatedPicks,
-        penaltiesByPlayer: round.penaltiesByPlayer,
+        penaltiesByPlayer: penalties,
         submissionsByPlayer: const <String, Submission>{},
       );
     } else {
@@ -301,7 +309,7 @@ class GameEngine {
         phase: RoundPhase.announcing,
         phaseStartedAt: now,
         picks: updatedPicks,
-        penaltiesByPlayer: round.penaltiesByPlayer,
+        penaltiesByPlayer: penalties,
         submissionsByPlayer: round.submissionsByPlayer,
         currentAnnouncerId: nextAnnouncer,
         currentChooserId: nextChooser,
@@ -531,15 +539,45 @@ class GameEngine {
     return letters;
   }
 
+  /// Epreuve v3 (Chantier 2) : mot de 9 lettres du dictionnaire melange.
+  /// Repli : ancien tirage pondere si aucun mot de 9 lettres (dictionnaire de test).
+  TiebreakTrial _drawTiebreakTrial(int number, DateTime now) {
+    final isFinal = number >= rules.tiebreakMaxTrials;
+    final duration = isFinal
+        ? rules.tiebreakFinalTrialDuration
+        : rules.tiebreakTrialDuration;
+    var pool = dictionary.tiebreakWordsOfLength(rules.lettersPerRound);
+    if (pool.isEmpty) {
+      pool = dictionary.wordsOfLength(rules.lettersPerRound);
+    }
+    if (pool.isNotEmpty) {
+      final target = pool[_rng.nextInt(pool.length)];
+      final letters = target.split('');
+      letters.shuffle(_rng);
+      var guard = 0;
+      while (letters.join() == target && guard < 10) {
+        letters.shuffle(_rng);
+        guard++;
+      }
+      return TiebreakTrial(
+        number: number,
+        letters: letters,
+        targetWord: target,
+        duration: duration,
+        startedAt: now,
+      );
+    }
+    return TiebreakTrial(
+      number: number,
+      letters: _drawTiebreakLetters(),
+      duration: duration,
+      startedAt: now,
+    );
+  }
+
   void _startTiebreak(DateTime now) {
     _tiebreak = TiebreakState(
-      trials: <TiebreakTrial>[
-        TiebreakTrial(
-          number: 1,
-          letters: _drawTiebreakLetters(),
-          startedAt: now,
-        ),
-      ],
+      trials: <TiebreakTrial>[_drawTiebreakTrial(1, now)],
     );
   }
 
@@ -583,10 +621,26 @@ class GameEngine {
         submittedAt: utcNow,
       ));
     final trials = List<TiebreakTrial>.from(tb.trials);
+    final isFinalTrial = trial.number >= rules.tiebreakMaxTrials;
+    final isExactTarget = trial.targetWord != null &&
+        sub.normalizedWord == trial.targetWord;
     if (!sub.valid) {
       trials[trials.length - 1] = trial.copyWith(attempts: attempts);
       _tiebreak = TiebreakState(trials: trials);
       return const EngineResult.ok(message: 'Mot non valide, continuez.');
+    }
+    if (isFinalTrial) {
+      // Epreuve 3 : le plus long mot valide gagne a la fin du chrono (30 s).
+      trials[trials.length - 1] = trial.copyWith(attempts: attempts);
+      _tiebreak = TiebreakState(trials: trials);
+      return const EngineResult.ok(
+          message: 'Mot valide enregistre. Le plus long mot gagne a la fin du chrono.');
+    }
+    if (trial.targetWord != null && !isExactTarget) {
+      trials[trials.length - 1] = trial.copyWith(attempts: attempts);
+      _tiebreak = TiebreakState(trials: trials);
+      return const EngineResult.ok(
+          message: 'Mot valide, mais retrouvez le mot de 9 lettres melange.');
     }
     trials[trials.length - 1] = trial.copyWith(
       attempts: attempts,
@@ -671,7 +725,7 @@ class GameEngine {
         announceCategory(round.currentAnnouncerId!, autoCat, utcNow);
       } else if (round.phase == RoundPhase.picking &&
           elapsed >= rules.letterPickDuration) {
-        // Annexe A3 : lettre tiree au hasard dans la categorie annoncee, sans penalite.
+        // A3 + Chantier 2 : lettre tiree au hasard dans la categorie annoncee, penalite timeout (-1 pt).
         final pool = round.currentCategory == LetterCategory.vowel
             ? RulesConfig.vowelList
             : RulesConfig.consonantList;
@@ -680,6 +734,7 @@ class GameEngine {
           round: round,
           letter: randomLetter,
           source: LetterSource.timeout,
+          penalty: rules.timeoutPenalty,
           now: utcNow,
         );
       } else if (round.phase == RoundPhase.searching &&
@@ -688,37 +743,48 @@ class GameEngine {
       }
     }
 
-    // 3. Epreuves de departage v2 (§2) : 3 minutes, puis nouveau tirage
-    // immediat. Aucune limite d'epreuves pour des joueurs actifs ; arret
-    // pour inactivite complete apres 3 epreuves sans aucune tentative (A13).
+    // 3. Epreuves de departage v3 (Chantier 2) : 3 epreuves maximum.
+    // Epreuves 1-2 : retrouver le mot de 9 lettres melange ; a l'expiration,
+    // la solution est revelee (targetWord de l'epreuve terminee) et l'epreuve
+    // suivante demarre. Epreuve 3 : 30 s, le plus long mot valide gagne et
+    // le mot de 9 lettres est aussi revele a la fin.
     final tb = _tiebreak;
     if (_status == MatchStatus.tiebreak && tb != null) {
       final trial = tb.currentTrial;
       if (trial != null &&
-          utcNow.difference(trial.startedAt) >=
-              rules.tiebreakTrialDuration) {
+          utcNow.difference(trial.startedAt) >= trial.duration) {
         final trials = List<TiebreakTrial>.from(tb.trials);
-        trials[trials.length - 1] = trial.copyWith(endedAt: utcNow);
-        var inactiveRun = 0;
-        for (final t in trials.reversed) {
-          if (t.attempts.isEmpty) {
-            inactiveRun++;
-          } else {
-            break;
+        if (trial.number >= rules.tiebreakMaxTrials) {
+          TiebreakAttempt? best;
+          for (final a in trial.attempts) {
+            if (!a.valid) continue;
+            final len = (a.normalizedWord ?? a.rawWord).length;
+            final bestLen = best == null
+                ? -1
+                : (best.normalizedWord ?? best.rawWord).length;
+            if (len > bestLen) best = a;
           }
-        }
-        if (inactiveRun >= rules.tiebreakMaxInactiveTrials) {
-          _tiebreak = TiebreakState(
-            trials: trials,
-            outcome: TiebreakOutcome.interruptedInactivity,
+          trials[trials.length - 1] = trial.copyWith(
+            endedAt: utcNow,
+            winnerId: best?.playerId,
           );
+          if (best == null) {
+            _tiebreak = TiebreakState(
+              trials: trials,
+              outcome: TiebreakOutcome.interruptedInactivity,
+            );
+          } else {
+            _tiebreak = TiebreakState(
+              trials: trials,
+              winnerId: best.playerId,
+              outcome: TiebreakOutcome.winner,
+            );
+            _winnerId = best.playerId;
+          }
           _status = MatchStatus.finished;
         } else {
-          trials.add(TiebreakTrial(
-            number: trial.number + 1,
-            letters: _drawTiebreakLetters(),
-            startedAt: utcNow,
-          ));
+          trials[trials.length - 1] = trial.copyWith(endedAt: utcNow);
+          trials.add(_drawTiebreakTrial(trial.number + 1, utcNow));
           _tiebreak = TiebreakState(trials: trials);
         }
       }

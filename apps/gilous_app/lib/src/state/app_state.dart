@@ -292,11 +292,13 @@ final challengeProgressProvider = FutureProvider<List<ChallengeProgress>>((
 });
 
 FrenchDictionary _buildAndWarmDictionary(
-  ({Uint8List dictBytes, Uint8List tiebreakBytes}) raw,
+  ({Uint8List dictBytes, Uint8List tiebreakBytes, Uint8List displayBytes, Uint8List definitionsBytes}) raw,
 ) {
   final dict = FrenchDictionary.fromGzipBytes(
     raw.dictBytes,
     tiebreakGzipBytes: raw.tiebreakBytes,
+    displayWordsGzipBytes: raw.displayBytes,
+    definitionsGzipBytes: raw.definitionsBytes,
   );
   dict.warmUp();
   return dict;
@@ -311,9 +313,17 @@ final dictionaryProvider = FutureProvider<FrenchDictionary>((ref) async {
   final tbData = await rootBundle.load(
     'packages/gilous_dict/assets/fr_tiebreak.txt.gz',
   );
+  final displayData = await rootBundle.load(
+    'packages/gilous_dict/assets/fr_display_words.txt.gz',
+  );
+  final defsData = await rootBundle.load(
+    'packages/gilous_dict/assets/fr_definitions.txt.gz',
+  );
   return compute(_buildAndWarmDictionary, (
     dictBytes: dictData.buffer.asUint8List(),
     tiebreakBytes: tbData.buffer.asUint8List(),
+    displayBytes: displayData.buffer.asUint8List(),
+    definitionsBytes: defsData.buffer.asUint8List(),
   ));
 });
 
@@ -396,6 +406,9 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
   FrenchDictionary? _dict;
   Timer? _timer;
   DateTime? _searchPhaseStartOverride;
+  // Ticks de 250 ms restants pour la transition d'affichage des 9 lettres
+  // en grand (Chantier 2 : 5 s = 20 ticks), pilote par le minuteur.
+  int _revealTicks = 0;
   bool _recordedInHistory = false;
   String? _lastSavedPhaseKey;
   BotController? _bot;
@@ -443,7 +456,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       totalRounds: totalRounds,
       wordExists: dict.containsNormalized,
       dictionary: dict,
-      seed: seed ?? Random().nextInt(1 << 24),
+      seed: seed ?? Random.secure().nextInt(1 << 30),
       createdAt: now,
     );
     engine.addPlayer(player1);
@@ -451,6 +464,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     engine.startMatch(now);
     _engine = engine;
     _searchPhaseStartOverride = null;
+    _revealTicks = 0;
     if (vsBot) {
       _bot = BotController(
         dict: dict,
@@ -598,6 +612,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       if (isLocalSearching &&
           cur.activeSearchPlayerId != null &&
           _searchPhaseStartOverride != null) {
+        if (_revealTicks > 0) _revealTicks--;
         final limit = engine.rules.searchDuration;
         final elapsed = now.difference(_searchPhaseStartOverride!);
         if (elapsed >= limit) {
@@ -642,7 +657,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
   void _enterSearchPhase(MatchSnapshot snap, DateTime now) {
     if (_vsBot) {
-      _searchPhaseStartOverride = now;
+      _searchPhaseStartOverride = now.add(const Duration(seconds: 5));
+      _revealTicks = 20;
       state = LocalMatchUiState(
         snapshot: snap,
         activeSearchPlayerId: snap.players.first.id,
@@ -720,7 +736,8 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
       return;
     }
     final now = DateTime.now().toUtc();
-    _searchPhaseStartOverride = now;
+    _searchPhaseStartOverride = now.add(const Duration(seconds: 5));
+    _revealTicks = 20;
     _playSound(GilousSound.tile);
     state = LocalMatchUiState(
       snapshot: engine.snapshot(),
@@ -736,7 +753,18 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
     final rem =
         engine.rules.searchDuration -
         now.difference(_searchPhaseStartOverride!);
-    return rem.isNegative ? Duration.zero : rem;
+    if (rem.isNegative) return Duration.zero;
+    if (rem > engine.rules.searchDuration) {
+      return engine.rules.searchDuration;
+    }
+    return rem;
+  }
+
+  /// Temps restant d'affichage des 9 lettres en grand avant le chrono
+  /// de recherche (Chantier 2 : 5 s). Null quand le chrono a demarre.
+  Duration? searchRevealRemaining(DateTime _now) {
+    if (_revealTicks <= 0) return null;
+    return Duration(milliseconds: _revealTicks * 250);
   }
 
   void submitLocalWord(String rawWord) {

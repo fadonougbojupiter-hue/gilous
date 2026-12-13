@@ -9,10 +9,16 @@ Future<void> main() async {
       '../gilous_dict/lib/assets/fr_words_1_9.txt.gz';
   final tbPath = Platform.environment['GILOUS_TIEBREAK_PATH'] ??
       '../gilous_dict/lib/assets/fr_tiebreak.txt.gz';
+  final displayPath = Platform.environment['GILOUS_DISPLAY_PATH'] ??
+      '../gilous_dict/lib/assets/fr_display_words.txt.gz';
+  final defsPath = Platform.environment['GILOUS_DEFINITIONS_PATH'] ??
+      '../gilous_dict/lib/assets/fr_definitions.txt.gz';
 
   final dictionary = await FrenchDictionaryLoaderIo.loadFromFiles(
     dictFile: File(dictPath),
     tiebreakFile: File(tbPath),
+    displayWordsFile: File(displayPath),
+    definitionsFile: File(defsPath),
   );
 
   final server = GilousServer(dictionary: dictionary);

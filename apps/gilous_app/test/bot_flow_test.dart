@@ -91,6 +91,9 @@ void main() {
     }
 
     // Recherche directe (aucune passation inutile contre le bot; le bot a valide en silence).
+    // Transition Chantier 2 : attendre la fin des 5 s d'affichage des lettres.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
     expect(find.byKey(const Key('btn_submit_word')), findsOneWidget);
 
     final available = <String, int>{};
@@ -123,10 +126,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // Si egalite (ex. 1 pt chacun), resoudre le departage avant les resultats.
-    if (find.text('Valider le départage').evaluate().isNotEmpty) {
-      await tester.enterText(find.byType(TextField), 'MAISON');
-      await tester.tap(find.text('Valider le départage'));
-      await tester.pumpAndSettle();
+    if (find.byType(TextField).evaluate().isNotEmpty) {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold).first),
+      );
+      final target = container
+          .read(localMatchProvider)
+          ?.snapshot
+          .tiebreak
+          ?.currentTrial
+          ?.targetWord;
+      if (target != null) {
+        await tester.enterText(find.byType(TextField), target);
+        await tester.tap(find.text('Valider'));
+        await tester.pumpAndSettle();
+      }
     }
 
     // Resultat final (1 manche) puis retour a l'accueil.

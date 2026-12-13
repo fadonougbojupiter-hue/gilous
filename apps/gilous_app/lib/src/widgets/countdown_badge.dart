@@ -48,13 +48,17 @@ class CountdownBadge extends StatelessWidget {
               ),
             ),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-              color: color,
+          SizedBox(
+            width: 56,
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: color,
+              ),
             ),
           ),
         ],

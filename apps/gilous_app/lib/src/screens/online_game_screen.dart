@@ -286,13 +286,20 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
         snap.tiebreak != null &&
         snap.tiebreak!.currentTrial != null) {
       final trial = snap.tiebreak!.currentTrial!;
-      final rem = trial.startedAt
-          .add(const RulesConfig.provisional().tiebreakTrialDuration)
-          .difference(now);
+      final rem = trial.startedAt.add(trial.duration).difference(now);
       final me = myPid;
       return TiebreakTrialView(
         trial: trial,
         remaining: rem.isNegative ? Duration.zero : rem,
+        previousSolutions: snap.tiebreak!.trials
+            .where(
+              (t) =>
+                  t.endedAt != null &&
+                  t.targetWord != null &&
+                  t.number != trial.number,
+            )
+            .map((t) => 'Épreuve ${t.number} : ${t.targetWord!.toUpperCase()}')
+            .toList(),
         myAttempts: trial.attempts
             .where((a) => a.playerId == me)
             .toList(),

@@ -189,10 +189,9 @@ class BotController {
     submitWord(word);
   }
 
-  /// Departage v2 (§8 bis) : a chaque epreuve, le bot « trouve » un mot
-  /// avec la probabilite de son niveau, a un instant tire dans l'intervalle
-  /// du niveau. S'il ne trouve pas, il ne soumet rien pendant l'epreuve :
-  /// le moteur lancera une nouvelle epreuve apres 3 minutes.
+  /// Departage v3 (§8 bis) : epreuves 1-2, le bot soumet le mot cible
+  /// melange (targetWord) avec la probabilite de son niveau ; epreuve 3
+  /// (30 s), il soumet son meilleur mot, le plus long gagne a la fin.
   void _pumpTiebreak(MatchSnapshot snap) {
     final tb = snap.tiebreak;
     if (tb == null || tb.isResolved) return;
@@ -203,23 +202,45 @@ class BotController {
 
     final finds = rng.nextInt(100) < _tiebreakSuccessPercent[level]!;
     if (!finds) return;
+    final isFinal = trial.duration.inSeconds <= 30;
     final window = _tiebreakWindowSeconds[level]!;
-    final offsetSec = window.$1 + rng.nextInt(window.$2 - window.$1 + 1);
+    var offsetSec = window.$1 + rng.nextInt(window.$2 - window.$1 + 1);
+    if (isFinal) {
+      final minSec = (6 - level).clamp(1, 5).toInt();
+      offsetSec = minSec + rng.nextInt(26 - minSec);
+    }
+    final maxOffset = trial.duration.inSeconds - 1;
+    if (offsetSec > maxOffset) offsetSec = maxOffset < 0 ? 0 : maxOffset;
     final at = trial.startedAt.add(Duration(seconds: offsetSec));
     final remaining = at.difference(now());
 
     void fire() {
       if (_cancelled) return;
       _pending = null;
-      final word = dict
-          .motPourNiveau(
-            letters: trial.letters,
-            level: level,
-            rng: rng,
-            nineLetterBonusPoints: rules.nineLetterWordPoints,
-            pointsPerLetter: rules.pointsPerLetter,
-          )
-          ?.normalizedWord;
+      final String? word;
+      if (isFinal) {
+        word = dict
+            .motPourNiveau(
+              letters: trial.letters,
+              level: 5,
+              rng: rng,
+              nineLetterBonusPoints: rules.nineLetterWordPoints,
+              pointsPerLetter: rules.pointsPerLetter,
+            )
+            ?.normalizedWord;
+      } else {
+        word =
+            trial.targetWord ??
+            dict
+                .motPourNiveau(
+                  letters: trial.letters,
+                  level: level,
+                  rng: rng,
+                  nineLetterBonusPoints: rules.nineLetterWordPoints,
+                  pointsPerLetter: rules.pointsPerLetter,
+                )
+                ?.normalizedWord;
+      }
       if (word != null && word.isNotEmpty) {
         submitTiebreak(word);
       }

@@ -163,3 +163,6 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 4. **Compiler pour iOS / macOS (et Windows)** : exécuter les builds iOS (`.ipa` signé) et macOS sur un Mac avec Xcode ou via `.github/workflows/ci.yml` ; Windows `.exe` reste en suspens tant que Visual Studio (C++) n'est pas installé.
 5. **Publication commerciale & serveur** : remplacer ou licencier `flutter_blue_plus` (`License.nonprofit` actuellement) avant diffusion payante, et déployer `gilous_server` derrière TLS (`wss://`).
 
+
+
+**Chantier 2 (13/12/2026)** : valeurs provisoires de l'Annexe A appliquees - delai de choix 15 s, penalite mauvaise categorie -1 pt, penalite timeout -1 pt, departage en 3 epreuves (epreuve 3 : 30 s). Regles toujours en `v2.0-provisional` dans `RulesConfig.provisional()`.

@@ -8,6 +8,7 @@ import 'package:gilous_progress/gilous_progress.dart' as progress;
 import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
 import '../widgets/responsive_scaffold.dart';
@@ -205,9 +206,7 @@ class GameFlowScreen extends ConsumerWidget {
         snap.tiebreak != null &&
         snap.tiebreak!.currentTrial != null) {
       final trial = snap.tiebreak!.currentTrial!;
-      final rem = trial.startedAt
-          .add(const RulesConfig.provisional().tiebreakTrialDuration)
-          .difference(now);
+      final rem = trial.startedAt.add(trial.duration).difference(now);
       return _LocalTiebreakView(
         snapshot: snap,
         trial: trial,
@@ -228,6 +227,10 @@ class GameFlowScreen extends ConsumerWidget {
       final rem =
           controller.activeSearchRemaining(now) ??
           const RulesConfig.provisional().searchDuration;
+      final reveal = controller.searchRevealRemaining(now);
+      if (reveal != null) {
+        return _SearchRevealView(letters: round.letters, remaining: reveal);
+      }
       return TactileWordSearchView(
         letters: round.letters,
         activePlayer: active,
@@ -649,6 +652,41 @@ class _RoundSummaryView extends StatelessWidget {
   }
 }
 
+/// Transition Chantier 2 : les 9 lettres en grand pendant 5 s avant
+/// le lancement du chrono de recherche de 3 minutes.
+class _SearchRevealView extends StatelessWidget {
+  const _SearchRevealView({required this.letters, required this.remaining});
+
+  final List<String> letters;
+  final Duration remaining;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Text(
+          'Mémorisez les lettres !',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: letters
+              .map((l) => LetterTile(letter: l, size: 54))
+              .toList(),
+        ),
+        const SizedBox(height: 20),
+        Center(child: CountdownBadge(remaining: remaining)),
+      ],
+    );
+  }
+}
+
 /// Departage v2 en local (§2 bis) : deux joueurs sur le meme appareil
 /// (ou contre le bot) — selection du joueur humain qui soumet, historique
 /// limite a ses tentatives, abandon confirme.
@@ -691,6 +729,19 @@ class _LocalTiebreakViewState extends ConsumerState<_LocalTiebreakView> {
     return TiebreakTrialView(
       trial: widget.trial,
       remaining: widget.remaining,
+      previousSolutions:
+          widget.snapshot.tiebreak?.trials
+              .where(
+                (t) =>
+                    t.endedAt != null &&
+                    t.targetWord != null &&
+                    t.number != widget.trial.number,
+              )
+              .map(
+                (t) => 'Épreuve ${t.number} : ${t.targetWord!.toUpperCase()}',
+              )
+              .toList() ??
+          const <String>[],
       myAttempts: widget.trial.attempts
           .where((a) => a.playerId == _selectedPlayerId)
           .toList(),

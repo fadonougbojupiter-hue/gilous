@@ -36,8 +36,7 @@ class HomeScreen extends ConsumerWidget {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Expanded(child: _StatusBadge(dictAsync: dictAsync)),
-                      const SizedBox(width: 8),
+                      const Spacer(),
                       InkWell(
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -120,14 +119,33 @@ class HomeScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          'Gilous',
-                          style: Theme.of(context).textTheme.headlineLarge
-                              ?.copyWith(
-                                fontSize: 40,
-                                letterSpacing: 4,
-                                color: GilousColors.lemonAccent,
-                              ),
+                        ShaderMask(
+                          shaderCallback: (bounds) =>
+                              const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: <Color>[
+                                  Color(0xFFFFE27A),
+                                  Color(0xFFF5B301),
+                                  Color(0xFFB97A00),
+                                ],
+                              ).createShader(bounds),
+                          child: Text(
+                            'Gilous',
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(
+                                  fontSize: 40,
+                                  letterSpacing: 4,
+                                  color: Colors.white,
+                                  shadows: const <Shadow>[
+                                    Shadow(
+                                      color: Colors.black45,
+                                      blurRadius: 10,
+                                      offset: Offset(2, 3),
+                                    ),
+                                  ],
+                                ),
+                          ),
                         ),
                         const SizedBox(height: 6),
                         const Text(
@@ -216,7 +234,7 @@ class HomeScreen extends ConsumerWidget {
                             ),
                           )
                         : null,
-                    icon: const Icon(Icons.extension_rounded),
+                    icon: const Icon(Icons.smart_toy),
                     label: const Text('Contre le bot'),
                   ),
                   const SizedBox(height: 12),
@@ -346,52 +364,6 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.dictAsync});
-
-  final AsyncValue<Object> dictAsync;
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = dictAsync.hasValue;
-    final hasError = dictAsync.hasError;
-    final color = hasError
-        ? GilousColors.penaltyRed
-        : (ready ? GilousColors.successGreen : GilousColors.lemonAccent);
-    final label = hasError ? 'Erreur' : (ready ? 'Prêt' : 'Chargement...');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.6)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            ready ? Icons.check_circle_rounded : Icons.sync_rounded,
-            size: 14,
-            color: color,
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

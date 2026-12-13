@@ -483,6 +483,7 @@ class TiebreakTrialView extends StatefulWidget {
     required this.onAbandon,
     this.feedback,
     this.playerSelector,
+    this.previousSolutions = const <String>[],
   });
 
   final TiebreakTrial trial;
@@ -490,6 +491,7 @@ class TiebreakTrialView extends StatefulWidget {
   final List<TiebreakAttempt> myAttempts;
   final String? feedback;
   final Widget? playerSelector;
+  final List<String> previousSolutions;
   final void Function(String word) onSubmit;
   final VoidCallback onAbandon;
 
@@ -567,6 +569,25 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
                 .toList(),
           ),
         ),
+        const SizedBox(height: 12),
+        Text(
+          trial.duration.inSeconds <= 30
+              ? 'Épreuve 3 : trouvez le mot le plus long en ${trial.duration.inSeconds} s. La solution de 9 lettres sera dévoilée à la fin.'
+              : 'Retrouvez le mot de 9 lettres mélangé : le premier qui le trouve gagne l\'épreuve.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: GilousColors.textMuted),
+        ),
+        if (widget.previousSolutions.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: widget.previousSolutions
+                .map((s) => Chip(label: Text('Solution — $s')))
+                .toList(),
+          ),
+        ],
         if (widget.playerSelector != null) ...<Widget>[
           const SizedBox(height: 14),
           widget.playerSelector!,

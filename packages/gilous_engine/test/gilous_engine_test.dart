@@ -78,12 +78,15 @@ RulesConfig _testRules({int tiebreakMinValidWords = 1}) => RulesConfig(
       rulesVersion: 'test-v2',
       lettersPerRound: 9,
       letterPickDuration: const Duration(seconds: 20),
-      wrongCategoryPenalty: -3,
+      wrongCategoryPenalty: -1,
+      timeoutPenalty: -1,
       searchDuration: const Duration(minutes: 3),
       pointsPerLetter: 1,
       nineLetterWordPoints: 18,
       allowedRoundCounts: const <int>[1, 3, 5, 7],
       tiebreakTrialDuration: const Duration(minutes: 3),
+      tiebreakFinalTrialDuration: const Duration(seconds: 30),
+      tiebreakMaxTrials: 3,
       tiebreakMinValidWords: tiebreakMinValidWords,
       tiebreakDrawMinWordLength: 3,
       tiebreakAttemptInterval: const Duration(seconds: 1),
@@ -186,7 +189,7 @@ void main() {
       );
     });
 
-    test('alternance des roles a chaque lettre et penalite -3 (A2)', () {
+    test('alternance des roles a chaque lettre et penalite -1 (A2)', () {
       final engine = GameEngine(
         matchId: 'ALT1',
         mode: MatchMode.localPassAndPlay,
@@ -212,14 +215,14 @@ void main() {
         isTrue,
       );
 
-      // Mauvaise categorie (consonne B au lieu d'une voyelle) -> -3 pts, lettre refusee, meme tour.
+      // Mauvaise categorie (consonne B au lieu d'une voyelle) -> -1 pt, lettre refusee, meme tour.
       final wrongRes = engine.pickLetter(other, 'B', t0.add(const Duration(seconds: 5)));
       expect(wrongRes.accepted, isTrue);
       expect(wrongRes.penaltyApplied, isTrue);
-      expect(wrongRes.penaltyPoints, -3);
+      expect(wrongRes.penaltyPoints, -1);
       expect(engine.currentRound!.picks, isEmpty);
       expect(engine.currentRound!.phase, RoundPhase.picking);
-      expect(engine.snapshot().totalScores[other], -3);
+      expect(engine.snapshot().totalScores[other], -1);
 
       // Rechoix valide (A).
       final okRes = engine.pickLetter(other, 'A', t0.add(const Duration(seconds: 7)));
@@ -232,7 +235,7 @@ void main() {
       expect(engine.currentRound!.currentChooserId, starter);
     });
 
-    test('timeout 20s sans penalite (A3) et masque mot adverse en recherche (A7)', () {
+    test('timeout 15s penalite -1 (A3 + Chantier 2) et masque mot adverse en recherche (A7)', () {
       String? dynamicNineLetterWord;
       final engine = GameEngine(
         matchId: 'TO1',
@@ -247,17 +250,20 @@ void main() {
       engine.startMatch(t0);
 
       final round = engine.currentRound!;
+      final chooserId = round.currentChooserId!;
+      final otherId = chooserId == 'p1' ? 'p2' : 'p1';
       engine.announceCategory(round.currentAnnouncerId!, LetterCategory.vowel, t0);
-      // 20s s'ecoulent sans choix.
-      engine.tick(t0.add(const Duration(seconds: 20)));
+      // 15s s'ecoulent sans choix : lettre au hasard + penalite timeout -1.
+      engine.tick(t0.add(const Duration(seconds: 15)));
       expect(engine.currentRound!.picks.length, 1);
       expect(engine.currentRound!.picks.first.source, LetterSource.timeout);
+      expect(engine.currentRound!.picks.first.penalty, -1);
       expect(
         RulesConfig.isVowel(engine.currentRound!.picks.first.letter),
         isTrue,
       );
-      expect(engine.snapshot().totalScores['p1'], 0);
-      expect(engine.snapshot().totalScores['p2'], 0);
+      expect(engine.snapshot().totalScores[chooserId], -1);
+      expect(engine.snapshot().totalScores[otherId], 0);
 
       // Complete les 8 lettres restantes.
       final rem = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
@@ -288,8 +294,8 @@ void main() {
       // Fin de manche apres 3 minutes si p2 ne soumet pas.
       engine.tick(cur.add(const Duration(minutes: 3)));
       expect(engine.currentRound!.phase, RoundPhase.roundSummary);
-      expect(engine.snapshot().totalScores['p1'], 18);
-      expect(engine.snapshot().totalScores['p2'], 0);
+      expect(engine.snapshot().totalScores['p1'], chooserId == 'p1' ? 17 : 18);
+      expect(engine.snapshot().totalScores['p2'], chooserId == 'p2' ? -1 : 0);
 
       // En roundSummary, le mot est revele.
       final p2SummaryView = engine.snapshot(viewerPlayerId: 'p2');
@@ -331,12 +337,16 @@ void main() {
       expect(engine.status, MatchStatus.tiebreak);
     });
 
-    test('departage v2 : premier mot valide gagne, cadence 1/s (A13)', () {
+    test('departage v3 : mot cible exact gagne en epreuve 1, cadence 1/s (A13)', () {
       final engine = _engineEgalite(seed: 9);
       expect(engine.status, MatchStatus.tiebreak);
       final start = engine.tiebreak!.currentTrial!.startedAt;
-      final letters = engine.tiebreak!.currentTrial!.letters;
-      final mot = _motValidePour(letters)!;
+      final trial = engine.tiebreak!.currentTrial!;
+      final target = trial.targetWord!;
+      expect(target.length, 9);
+      final sortedLetters = trial.letters.toList()..sort();
+      final sortedTarget = target.split('')..sort();
+      expect(sortedLetters, sortedTarget);
 
       // Tentative invalide : acceptee, aucune penalite, match continue.
       final invalide = engine.submitTiebreak('p1', 'ZZZZZ', start);
@@ -347,17 +357,44 @@ void main() {
       // Cadence : 2e tentative du meme joueur < 1 s plus tard -> rejetee.
       final tropRapide = engine.submitTiebreak(
         'p1',
-        mot,
+        target,
         start.add(const Duration(milliseconds: 500)),
       );
       expect(tropRapide.accepted, isFalse);
       expect(engine.status, MatchStatus.tiebreak);
 
-      // Mot valide apres la cadence : p1 remporte le departage donc le match.
+      // Mot valide mais different du mot cible : pas de victoire en epreuve 1.
+      bool formable(String w) {
+        final pool = trial.letters.toList();
+        for (final ch in w.split('')) {
+          if (!pool.remove(ch)) return false;
+        }
+        return true;
+      }
+
+      String? autreMot;
+      for (final w in _sampleDict) {
+        if (w != target && w.length >= 3 && formable(w)) {
+          autreMot = w;
+          break;
+        }
+      }
+      if (autreMot != null) {
+        final pasCible = engine.submitTiebreak(
+          'p2',
+          autreMot,
+          start.add(const Duration(seconds: 1)),
+        );
+        expect(pasCible.accepted, isTrue);
+        expect(engine.status, MatchStatus.tiebreak);
+        expect(engine.tiebreak!.winnerId, isNull);
+      }
+
+      // Mot cible exact apres la cadence : p1 remporte le departage donc le match.
       final gagne = engine.submitTiebreak(
         'p1',
-        mot.toLowerCase(),
-        start.add(const Duration(seconds: 1)),
+        target.toLowerCase(),
+        start.add(const Duration(seconds: 2)),
       );
       expect(gagne.accepted, isTrue);
       expect(engine.status, MatchStatus.finished);
@@ -366,6 +403,81 @@ void main() {
       expect(engine.tiebreak!.outcome, TiebreakOutcome.winner);
       expect(engine.tiebreak!.currentTrial!.winnerId, 'p1');
     });
+
+    test('departage v3 : epreuve 3 en 30 s, plus long mot gagne, solution revelee', () {
+      final engine = _engineEgalite(seed: 23);
+      expect(engine.status, MatchStatus.tiebreak);
+      // Epuiser les epreuves 1 et 2 par expiration (3 min chacune).
+      var debut = engine.tiebreak!.currentTrial!.startedAt;
+      engine.tick(debut.add(const Duration(minutes: 3, seconds: 1)));
+      expect(engine.tiebreak!.currentTrial!.number, 2);
+      // Solution de l'epreuve 1 revelee apres expiration.
+      expect(engine.tiebreak!.trials[0].targetWord, isNotNull);
+      debut = engine.tiebreak!.currentTrial!.startedAt;
+      engine.tick(debut.add(const Duration(minutes: 3, seconds: 1)));
+      final t3 = engine.tiebreak!.currentTrial!;
+      expect(t3.number, 3);
+      expect(t3.duration, const Duration(seconds: 30));
+      final start3 = t3.startedAt;
+
+      bool formable(String w) {
+        final pool = t3.letters.toList();
+        for (final ch in w.split('')) {
+          if (!pool.remove(ch)) return false;
+        }
+        return true;
+      }
+
+      final mots = _sampleDict
+          .where((w) => w.length >= 3 && formable(w))
+          .toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      expect(mots, isNotEmpty);
+      final longMot = mots.first;
+      final courtMot = mots.last;
+      if (courtMot != longMot) {
+        expect(
+          engine.submitTiebreak('p2', courtMot, start3).accepted,
+          isTrue,
+        );
+      }
+      expect(
+        engine
+            .submitTiebreak('p1', longMot, start3.add(const Duration(seconds: 1)))
+            .accepted,
+        isTrue,
+      );
+      // Pas de victoire immediate en epreuve 3 : decision a la fin du chrono.
+      expect(engine.status, MatchStatus.tiebreak);
+      engine.tick(start3.add(const Duration(seconds: 31)));
+      expect(engine.status, MatchStatus.finished);
+      expect(engine.winnerId, 'p1');
+      expect(engine.tiebreak!.outcome, TiebreakOutcome.winner);
+      // Le mot de 9 lettres de l'epreuve 3 est aussi revele a la fin.
+      expect(engine.tiebreak!.currentTrial!.targetWord, isNotNull);
+      expect(engine.tiebreak!.currentTrial!.winnerId, 'p1');
+    });
+
+    test('tirage au sort : distribution equilibree sur 400 graines (Chantier 2)', () {
+      var p1Starts = 0;
+      const total = 400;
+      for (var i = 0; i < total; i++) {
+        final engine = GameEngine(
+          matchId: 'RNG$i',
+          mode: MatchMode.localPassAndPlay,
+          totalRounds: 1,
+          wordExists: _lookup,
+          dictionary: _MockDictionary(),
+          seed: (i * 7919 + 13) % (1 << 24),
+        );
+        engine.addPlayer(const Player(id: 'p1', pseudo: 'Alice'));
+        engine.addPlayer(const Player(id: 'p2', pseudo: 'Bob'));
+        engine.startMatch(t0);
+        if (engine.snapshot().firstPlayerId == 'p1') p1Starts++;
+      }
+      expect(p1Starts, inInclusiveRange(160, 240));
+    });
+
 
     test('departage v2 : inactivite 3 epreuves -> interrompu (A13)', () {
       final engine = _engineEgalite(seed: 11);

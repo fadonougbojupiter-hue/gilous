@@ -6,11 +6,14 @@ class RulesConfig {
     required this.lettersPerRound,
     required this.letterPickDuration,
     required this.wrongCategoryPenalty,
+    required this.timeoutPenalty,
     required this.searchDuration,
     required this.pointsPerLetter,
     required this.nineLetterWordPoints,
     required this.allowedRoundCounts,
     required this.tiebreakTrialDuration,
+    required this.tiebreakFinalTrialDuration,
+    required this.tiebreakMaxTrials,
     required this.tiebreakMinValidWords,
     required this.tiebreakDrawMinWordLength,
     required this.tiebreakAttemptInterval,
@@ -24,13 +27,16 @@ class RulesConfig {
   const RulesConfig.provisional()
       : rulesVersion = 'v2.0-provisional',
         lettersPerRound = 9,
-        letterPickDuration = const Duration(seconds: 20),
-        wrongCategoryPenalty = -3,
+        letterPickDuration = const Duration(seconds: 15),
+        wrongCategoryPenalty = -1,
+        timeoutPenalty = -1,
         searchDuration = const Duration(minutes: 3),
         pointsPerLetter = 1,
         nineLetterWordPoints = 18,
         allowedRoundCounts = const <int>[1, 3, 5, 7],
         tiebreakTrialDuration = const Duration(minutes: 3),
+        tiebreakFinalTrialDuration = const Duration(seconds: 30),
+        tiebreakMaxTrials = 3,
         tiebreakMinValidWords = 5,
         tiebreakDrawMinWordLength = 3,
         tiebreakAttemptInterval = const Duration(seconds: 1),
@@ -51,8 +57,9 @@ class RulesConfig {
 
   final String rulesVersion;
   final int lettersPerRound;
-  final Duration letterPickDuration; // A3: 20 s
-  final int wrongCategoryPenalty; // A2: -3 points
+  final Duration letterPickDuration; // A3: 15 s
+  final int wrongCategoryPenalty; // A2: -1 point
+  final int timeoutPenalty; // delai expire: -1 point
   final Duration searchDuration; // Section 2: 3 min
   final int pointsPerLetter; // Section 2: 1 pt/lettre
   final int nineLetterWordPoints; // A1: 18 pts pour 9 lettres
@@ -61,6 +68,8 @@ class RulesConfig {
   final int maxMissedRoundsForForfeit; // A9: 2 manches
   // Departage v2.0 (CdC §2, §2 bis, A13) :
   final Duration tiebreakTrialDuration; // §2 : epreuve de 3 minutes
+  final Duration tiebreakFinalTrialDuration; // epreuve 3: 30 s
+  final int tiebreakMaxTrials; // 3 epreuves maximum
   final int tiebreakMinValidWords; // A13 : garde-fou du tirage (>= 5 mots)
   final int tiebreakDrawMinWordLength; // A13 : mots valides de 3 lettres ou plus
   final Duration tiebreakAttemptInterval; // A13 : cadence 1 tentative/s/joueur

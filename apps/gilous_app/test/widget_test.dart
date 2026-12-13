@@ -65,7 +65,7 @@ void main() {
         await tester.ensureVisible(find.byKey(Key(wrongKey)));
         await tester.tap(find.byKey(Key(wrongKey)));
         await tester.pump();
-        expect(find.textContaining('-3 points'), findsOneWidget);
+        expect(find.textContaining('-1 points'), findsOneWidget);
       }
 
       await tester.ensureVisible(find.byKey(Key('key_$l')));
@@ -76,6 +76,9 @@ void main() {
     // Ecran de passation J1 (mot masque).
     expect(find.textContaining('Passation'), findsOneWidget);
     await tester.tap(find.byKey(const Key('btn_confirm_handoff')));
+    await tester.pump();
+    // Transition Chantier 2 : les 9 lettres en grand pendant 5 s.
+    await tester.pump(const Duration(seconds: 6));
     await tester.pump();
 
     // J1 tape les tuiles C, H, A, T et valide.
@@ -90,6 +93,9 @@ void main() {
     expect(find.textContaining('Mot enregistré et masqué'), findsOneWidget);
     expect(find.text('CHAT'), findsNothing);
     await tester.tap(find.byKey(const Key('btn_confirm_handoff')));
+    await tester.pump();
+    // Transition Chantier 2 : les 9 lettres en grand pendant 5 s.
+    await tester.pump(const Duration(seconds: 6));
     await tester.pump();
 
     // J2 tape les tuiles M, A, T et valide.
