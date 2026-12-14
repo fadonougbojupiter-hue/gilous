@@ -43,8 +43,8 @@ class LetterTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: hasLetter
                   ? (highlight
-                      ? GilousColors.lemonAccent
-                      : GilousColors.creamTile)
+                        ? GilousColors.goldLight
+                        : GilousColors.creamTile)
                   : GilousColors.indigoSurface,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
@@ -87,7 +87,9 @@ class LetterTile extends StatelessWidget {
                             fontFamily: 'Nunito',
                             fontWeight: FontWeight.w800,
                             fontSize: size * 0.2,
-                            color: GilousColors.indigoDeep.withValues(alpha: 0.65),
+                            color: GilousColors.indigoDeep.withValues(
+                              alpha: 0.65,
+                            ),
                             height: 1.0,
                           ),
                         ),

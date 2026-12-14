@@ -39,7 +39,8 @@ class CollectionScreen extends ConsumerWidget {
             for (final theme in progress.ProgressionConfig.themes)
               _ThemeCard(
                 theme: theme,
-                unlocked: theme.unlocked ||
+                unlocked:
+                    theme.unlocked ||
                     profile.unlockedThemeIds.contains(theme.id),
               ),
           ],
@@ -61,11 +62,11 @@ class _ThemeCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: GilousColors.indigoCard,
+        gradient: GilousColors.royalGradient,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: unlocked
-              ? GilousColors.lemonAccent.withValues(alpha: 0.5)
+              ? GilousColors.gold.withValues(alpha: 0.5)
               : Colors.white.withValues(alpha: 0.08),
           width: unlocked ? 2 : 1,
         ),
@@ -74,9 +75,7 @@ class _ThemeCard extends StatelessWidget {
         children: [
           Icon(
             unlocked ? Icons.check_circle_rounded : Icons.lock_outline,
-            color: unlocked
-                ? GilousColors.successGreen
-                : GilousColors.textMuted,
+            color: unlocked ? GilousColors.goldLight : GilousColors.textMuted,
             size: 28,
           ),
           const SizedBox(width: 12),
@@ -97,7 +96,7 @@ class _ThemeCard extends StatelessWidget {
                   unlocked ? 'Débloqué' : theme.condition,
                   style: TextStyle(
                     color: unlocked
-                        ? GilousColors.successGreen
+                        ? GilousColors.goldLight
                         : GilousColors.textMuted,
                     fontSize: 12,
                   ),

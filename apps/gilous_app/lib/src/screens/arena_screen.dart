@@ -4,6 +4,7 @@ import 'package:gilous_progress/gilous_progress.dart' as progress;
 
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
 
 class ArenaScreen extends ConsumerWidget {
@@ -20,7 +21,7 @@ class ArenaScreen extends ConsumerWidget {
         child: challenges.when(
           data: (challenges) =>
               _ChallengesList(challenges: challenges, profile: profile),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const GilousLoading(message: 'Chargement des défis…'),
           error: (err, stack) => Center(child: Text('Erreur: $err')),
         ),
       ),
@@ -56,11 +57,11 @@ class _ChallengesList extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: GilousColors.indigoCard,
+            gradient: GilousColors.royalGradient,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: unlocked
-                  ? GilousColors.successGreen
+                  ? GilousColors.gold
                   : Colors.white.withValues(alpha: 0.08),
               width: unlocked ? 2 : 1,
             ),
@@ -86,7 +87,7 @@ class _ChallengesList extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: unlocked
-                          ? GilousColors.successGreen.withValues(alpha: 0.2)
+                          ? GilousColors.gold.withValues(alpha: 0.2)
                           : Colors.white.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -94,8 +95,8 @@ class _ChallengesList extends StatelessWidget {
                       unlocked ? 'Terminé' : '${progressPercent.toInt()}%',
                       style: TextStyle(
                         color: unlocked
-                            ? GilousColors.successGreen
-                            : GilousColors.lemonAccent,
+                            ? GilousColors.gold
+                            : GilousColors.goldLight,
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
                       ),
@@ -104,15 +105,7 @@ class _ChallengesList extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: progressPercent / 100,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
-                backgroundColor: Colors.white.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  GilousColors.lemonAccent,
-                ),
-              ),
+              GilousXpBar(progress: progressPercent / 100, height: 8),
             ],
           ),
         );

@@ -196,3 +196,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 
 ## Builds finaux avec refonte accueil (2026-12-14)
 - Fait : APK Android, Windows et Web régénérés en release avec la refonte premium de l'accueil. Artefacts dans `apps/gilous_app/build/` (APK `app-release.apk`, Windows `x64/runner/Release/`, Web `web/`). Commit `build: versions finales avec refonte accueil` poussé sur `origin/master`.
+
+## Finition graphique Fantasy Royal — terminée
+- [x] Système de design centralisé, accueil raffiné (logo, lettres flottantes, profil), tous les écrans harmonisés, responsive vérifié (360x640, 390x844, 412x915, tablette/desktop).
+- [x] `flutter analyze` sans erreur, `flutter test` vert (33 tests).

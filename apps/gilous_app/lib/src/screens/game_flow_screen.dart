@@ -11,6 +11,7 @@ import '../theme/gilous_theme.dart';
 import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
+import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
 
 class GameFlowScreen extends ConsumerWidget {
@@ -116,7 +117,7 @@ class GameFlowScreen extends ConsumerWidget {
                   Text(
                     '${starter.pseudo} commence !',
                     style: Theme.of(context).textTheme.headlineMedium
-                        ?.copyWith(color: GilousColors.lemonAccent),
+                        ?.copyWith(color: GilousColors.goldLight),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
@@ -156,7 +157,7 @@ class GameFlowScreen extends ConsumerWidget {
                   const Icon(
                     Icons.visibility_off_rounded,
                     size: 48,
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -217,7 +218,7 @@ class GameFlowScreen extends ConsumerWidget {
 
     final round = snap.currentRound;
     if (round == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const GilousLoading();
     }
 
     if (round.phase == RoundPhase.searching) {
@@ -318,13 +319,13 @@ class GameFlowScreen extends ConsumerWidget {
               color:
                   (ui.isPenaltyFeedback
                           ? GilousColors.penaltyRed
-                          : GilousColors.lemonAccent)
+                          : GilousColors.goldLight)
                       .withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: ui.isPenaltyFeedback
                     ? GilousColors.penaltyRed
-                    : GilousColors.lemonAccent,
+                    : GilousColors.goldLight,
               ),
             ),
             child: Text(
@@ -334,7 +335,7 @@ class GameFlowScreen extends ConsumerWidget {
                 fontWeight: FontWeight.w700,
                 color: ui.isPenaltyFeedback
                     ? GilousColors.penaltyRed
-                    : GilousColors.lemonAccent,
+                    : GilousColors.goldLight,
               ),
             ),
           ),
@@ -399,7 +400,7 @@ class GameFlowScreen extends ConsumerWidget {
                 '${chooser.pseudo} choisit une ${round.currentCategory == LetterCategory.vowel ? 'VOYELLE' : 'CONSONNE'}',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: GilousColors.lemonAccent),
+                    ?.copyWith(color: GilousColors.goldLight),
               ),
             ),
           ),
@@ -530,7 +531,7 @@ class _RoundSummaryView extends StatelessWidget {
                         fontFamily: 'Poppins',
                         fontWeight: FontWeight.w700,
                         fontSize: 18,
-                        color: GilousColors.lemonAccent,
+                        color: GilousColors.goldLight,
                       ),
                     ),
                   ),
@@ -541,7 +542,7 @@ class _RoundSummaryView extends StatelessWidget {
                 Text(
                   '${allWords.length} mots possibles',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                     fontWeight: FontWeight.w700,
                   ),
                   textAlign: TextAlign.center,
@@ -557,14 +558,14 @@ class _RoundSummaryView extends StatelessWidget {
                   return Card(
                     margin: const EdgeInsets.only(bottom: 6),
                     color: isPlayerWord
-                        ? GilousColors.lemonAccent.withValues(alpha: 0.15)
+                        ? GilousColors.goldLight.withValues(alpha: 0.15)
                         : null,
                     child: ListTile(
                       dense: true,
                       leading: isPlayerWord
                           ? const Icon(
                               Icons.star_rounded,
-                              color: GilousColors.lemonAccent,
+                              color: GilousColors.goldLight,
                               size: 20,
                             )
                           : null,
@@ -575,7 +576,7 @@ class _RoundSummaryView extends StatelessWidget {
                               ? FontWeight.w700
                               : FontWeight.w500,
                           color: isPlayerWord
-                              ? GilousColors.lemonAccent
+                              ? GilousColors.goldLight
                               : GilousColors.textLight,
                         ),
                       ),
@@ -589,7 +590,7 @@ class _RoundSummaryView extends StatelessWidget {
                               fontFamily: 'Poppins',
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
-                              color: GilousColors.lemonAccent,
+                              color: GilousColors.goldLight,
                             ),
                           ),
                           if (definition != null)
@@ -838,7 +839,7 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
             return ListTile(
               leading: const Icon(
                 Icons.emoji_events_rounded,
-                color: GilousColors.lemonAccent,
+                color: GilousColors.goldLight,
               ),
               title: Text(config.title),
               subtitle: Text(config.description),
@@ -873,16 +874,33 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
             padding: const EdgeInsets.all(20),
             child: Column(
               children: <Widget>[
-                const Icon(
-                  Icons.emoji_events_rounded,
-                  size: 48,
-                  color: GilousColors.lemonAccent,
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: GilousColors.gold.withValues(alpha: 0.18),
+                    border: Border.all(
+                      color: GilousColors.goldLight.withValues(alpha: 0.8),
+                      width: 1.6,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: GilousColors.gold.withValues(alpha: 0.35),
+                        blurRadius: 18,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.emoji_events_rounded,
+                    size: 44,
+                    color: GilousColors.goldLight,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   winner == null ? 'Match nul !' : '${winner.pseudo} gagne !',
                   style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(color: GilousColors.lemonAccent),
+                      ?.copyWith(color: GilousColors.goldLight),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -927,7 +945,7 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
               key: const Key('xp_gain_label'),
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: GilousColors.lemonAccent,
+                color: GilousColors.goldLight,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
               ),

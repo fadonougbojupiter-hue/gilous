@@ -24,7 +24,7 @@ class RulesScreen extends StatelessWidget {
               _RuleSectionCard(
                 icon: Icons.abc_rounded,
                 title: '1. Constitution des ${rules.lettersPerRound} lettres',
-                accentColor: GilousColors.lemonAccent,
+                accentColor: GilousColors.goldLight,
                 bullets: <String>[
                   'À tour de rôle, l\'annonceur demande « Consonne » ou « Voyelle », puis son adversaire choisit une lettre de cette catégorie.',
                   'Les rôles alternent à chaque lettre, et le premier annonceur alterne à chaque manche.',
@@ -36,8 +36,9 @@ class RulesScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _RuleSectionCard(
                 icon: Icons.timer_rounded,
-                title: '2. Recherche du mot (${rules.searchDuration.inMinutes} minutes)',
-                accentColor: GilousColors.successGreen,
+                title:
+                    '2. Recherche du mot (${rules.searchDuration.inMinutes} minutes)',
+                accentColor: GilousColors.violetLight,
                 bullets: <String>[
                   'Les ${rules.lettersPerRound} lettres sont affichées en grand pendant 5 secondes avant le lancement du chrono de ${rules.searchDuration.inMinutes} minutes.',
                   'Les deux joueurs cherchent simultanément un mot français à partir des ${rules.lettersPerRound} lettres communes.',
@@ -50,7 +51,7 @@ class RulesScreen extends StatelessWidget {
               _RuleSectionCard(
                 icon: Icons.emoji_events_rounded,
                 title: '3. Calcul des points & fin de manche',
-                accentColor: GilousColors.lemonAccent,
+                accentColor: GilousColors.goldLight,
                 bullets: <String>[
                   '${rules.pointsPerLetter} point par lettre utilisée pour tout mot valide (de 1 à 8 lettres).',
                   'Mot de ${rules.lettersPerRound} lettres : ${rules.nineLetterWordPoints} points (score doublé, aucun autre bonus).',
@@ -63,7 +64,7 @@ class RulesScreen extends StatelessWidget {
               _RuleSectionCard(
                 icon: Icons.flash_on_rounded,
                 title: '4. Égalité, départage & déconnexion',
-                accentColor: GilousColors.penaltyRed,
+                accentColor: GilousColors.lavender,
                 bullets: <String>[
                   'Matchs proposés en ${rules.allowedRoundCounts.join(', ')} manches ; le vainqueur est celui ayant le plus haut score cumulé.',
                   'En cas d\'égalité finale : ${rules.tiebreakMaxTrials} épreuves sur des mots de ${rules.lettersPerRound} lettres mélangés. Épreuves 1 et 2 (${rules.tiebreakTrialDuration.inMinutes} min) : retrouvez le mot exact pour gagner immédiatement ; en cas d\'échec, la solution est dévoilée et l\'épreuve suivante commence.',
@@ -116,9 +117,8 @@ class _RulesHeaderCard extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     'A à Z Gilous — Règlement officiel',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: GilousColors.lemonAccent,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: GilousColors.goldLight),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -166,9 +166,8 @@ class _RuleSectionCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: accentColor,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: accentColor),
                   ),
                 ),
               ],

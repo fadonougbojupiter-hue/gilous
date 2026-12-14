@@ -9,6 +9,7 @@ import '../services/sound_service.dart';
 import '../state/app_state.dart';
 import '../state/online_match_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/gilous_design.dart';
 import '../widgets/countdown_badge.dart';
 import '../widgets/letter_tile.dart';
 import '../widgets/match_views.dart';
@@ -70,7 +71,9 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(ui.roomCode != null ? 'Salle ${ui.roomCode}' : 'Connexion...'),
+        title: Text(
+          ui.roomCode != null ? 'Salle ${ui.roomCode}' : 'Connexion...',
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () async {
@@ -152,8 +155,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                       hostInfo != null
                           ? 'Hôte Wi-Fi local actif'
                           : (ui.isBleHost
-                              ? 'Hôte Bluetooth LE actif'
-                              : 'Salle d\'attente'),
+                                ? 'Hôte Bluetooth LE actif'
+                                : 'Salle d\'attente'),
                       style: const TextStyle(color: GilousColors.textMuted),
                     ),
                     const SizedBox(height: 10),
@@ -164,7 +167,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                         fontWeight: FontWeight.w700,
                         fontSize: 36,
                         letterSpacing: 6,
-                        color: GilousColors.lemonAccent,
+                        color: GilousColors.goldLight,
                       ),
                     ),
                     if (hostInfo != null) ...<Widget>[
@@ -207,14 +210,16 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: GilousColors.lemonAccent,
+                          color: GilousColors.goldLight,
                         ),
                       ),
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: () {
                           Clipboard.setData(
-                            ClipboardData(text: hostInfo.httpGuestUri.toString()),
+                            ClipboardData(
+                              text: hostInfo.httpGuestUri.toString(),
+                            ),
                           );
                         },
                         icon: const Icon(Icons.copy_rounded, size: 16),
@@ -256,14 +261,13 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                   const Icon(
                     Icons.emoji_events_rounded,
                     size: 52,
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                   ),
                   const SizedBox(height: 12),
                   Text(
                     winner == null ? 'Match nul !' : '${winner.pseudo} gagne !',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: GilousColors.lemonAccent,
-                        ),
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(color: GilousColors.goldLight),
                   ),
                   const SizedBox(height: 8),
                   Text('${p1.pseudo} $s1 — $s2 ${p2.pseudo}'),
@@ -303,9 +307,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
             )
             .map((t) => 'Épreuve ${t.number} : ${t.targetWord!.toUpperCase()}')
             .toList(),
-        myAttempts: trial.attempts
-            .where((a) => a.playerId == me)
-            .toList(),
+        myAttempts: trial.attempts.where((a) => a.playerId == me).toList(),
         feedback: ui.infoMessage,
         onSubmit: controller.submitWord,
         onAbandon: controller.forfeit,
@@ -313,7 +315,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
     }
 
     final round = snap.currentRound;
-    if (round == null) return const Center(child: CircularProgressIndicator());
+    if (round == null) return const GilousLoading();
 
     const rules = RulesConfig.provisional();
 
@@ -352,7 +354,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                     Icon(
                       Icons.hourglass_top_rounded,
                       size: 40,
-                      color: GilousColors.lemonAccent,
+                      color: GilousColors.goldLight,
                     ),
                     SizedBox(height: 12),
                     Text(
@@ -424,7 +426,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 
     final rem = rules.letterPickDuration - now.difference(round.phaseStartedAt);
     final safeRem = rem.isNegative ? Duration.zero : rem;
-    final isMyTurn = (round.phase == RoundPhase.announcing &&
+    final isMyTurn =
+        (round.phase == RoundPhase.announcing &&
             round.currentAnnouncerId == myPid) ||
         (round.phase == RoundPhase.picking && round.currentChooserId == myPid);
 
@@ -456,7 +459,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
               style: TextStyle(
                 color: ui.errorMessage != null
                     ? GilousColors.penaltyRed
-                    : GilousColors.lemonAccent,
+                    : GilousColors.goldLight,
               ),
             ),
           ),
@@ -473,7 +476,7 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
                         : 'Tour de l\'adversaire...',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: GilousColors.lemonAccent,
+                      color: GilousColors.goldLight,
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                     ),
@@ -497,7 +500,8 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
             children: <Widget>[
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () => controller.announce(LetterCategory.consonant),
+                  onPressed: () =>
+                      controller.announce(LetterCategory.consonant),
                   child: const Text('Consonne'),
                 ),
               ),
@@ -544,7 +548,10 @@ class _OnlineGameScreenState extends ConsumerState<OnlineGameScreen> {
 /// Transition 5 s en ligne : les 9 lettres en grand avant le chrono
 /// de recherche (phaseStartedAt decale par le moteur).
 class _OnlineSearchRevealView extends StatelessWidget {
-  const _OnlineSearchRevealView({required this.letters, required this.remaining});
+  const _OnlineSearchRevealView({
+    required this.letters,
+    required this.remaining,
+  });
 
   final List<String> letters;
   final Duration remaining;

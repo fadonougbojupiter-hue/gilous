@@ -78,3 +78,7 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 25. **CI analyse (14/12/2026)** : --no-fatal-infos sur dart analyze et flutter analyze (warnings toujours fatals) ; infos underscore locales corrigees dans gilous_app (makeSnap/makeCtrl pour eviter les collisions avec les locales snap/ctrl, parametre inutilise de searchRevealRemaining supprime).
 
 26. **Correction CI analyse (14/12/2026)** : Dart 3.14 rejette --no-fatal-infos sur dart analyze (exit 64, Cannot negate option) ; les infos y sont deja non fatales par defaut et les warnings fatals, donc flag retire de la commande Dart du CI et conserve uniquement pour flutter analyze.
+
+## Finition accueil et uniformisation graphique « Fantasy Royal »
+- Palette et composants centralisés dans `gilous_theme.dart` + `gilous_design.dart` (fond dégradé bleu nuit/violet via `MaterialApp.builder`, boutons or/violet, panneaux, barre XP, badges) ; accueil = référence, tous les écrans harmonisés par le thème.
+- Aucune règle, logique, route, callback ni donnée réelle modifiée ; vérifié par `flutter analyze` (0 erreur) et `flutter test` (33 verts, dont responsive 360x640/412x915/tablette).

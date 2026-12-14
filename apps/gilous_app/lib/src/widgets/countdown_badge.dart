@@ -4,11 +4,7 @@ import '../theme/gilous_theme.dart';
 
 /// Compte a rebours qui change de couleur sous 10 s (Section 5).
 class CountdownBadge extends StatelessWidget {
-  const CountdownBadge({
-    super.key,
-    required this.remaining,
-    this.label,
-  });
+  const CountdownBadge({super.key, required this.remaining, this.label});
 
   final Duration remaining;
   final String? label;
@@ -23,7 +19,7 @@ class CountdownBadge extends StatelessWidget {
         ? '$mins:${remSecs.toString().padLeft(2, '0')}'
         : '${secs}s';
 
-    final color = isUrgent ? GilousColors.penaltyRed : GilousColors.lemonAccent;
+    final color = isUrgent ? GilousColors.penaltyRed : GilousColors.goldLight;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),

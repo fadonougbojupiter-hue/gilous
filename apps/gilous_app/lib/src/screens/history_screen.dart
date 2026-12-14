@@ -79,12 +79,11 @@ class HistoryScreen extends ConsumerWidget {
                   final s2 = m.totalScores[p2.id] ?? 0;
                   final winnerName = m.isDraw
                       ? 'Match nul'
-                      : m.players
-                          .firstWhere((p) => p.id == m.winnerId)
-                          .pseudo;
+                      : m.players.firstWhere((p) => p.id == m.winnerId).pseudo;
                   final bot = m.players.firstWhere(
-                      (p) => p.pseudo.startsWith('Bot ('),
-                      orElse: () => m.players.first);
+                    (p) => p.pseudo.startsWith('Bot ('),
+                    orElse: () => m.players.first,
+                  );
                   final botLevel = bot.pseudo.startsWith('Bot (')
                       ? RegExp(r'niveau (\d+)').firstMatch(bot.pseudo)?.group(1)
                       : null;
@@ -96,7 +95,7 @@ class HistoryScreen extends ConsumerWidget {
                       ),
                       trailing: const Icon(
                         Icons.emoji_events_rounded,
-                        color: GilousColors.lemonAccent,
+                        color: GilousColors.goldLight,
                       ),
                     ),
                   );
@@ -112,10 +111,8 @@ class HistoryScreen extends ConsumerWidget {
   ) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _ImportHistoryDialog(
-        notifier: notifier,
-        parentContext: context,
-      ),
+      builder: (_) =>
+          _ImportHistoryDialog(notifier: notifier, parentContext: context),
     );
   }
 }
@@ -176,9 +173,9 @@ class _ImportHistoryDialogState extends State<_ImportHistoryDialog> {
               }
             } catch (e) {
               if (widget.parentContext.mounted) {
-                ScaffoldMessenger.of(widget.parentContext).showSnackBar(
-                  SnackBar(content: Text('JSON invalide : $e')),
-                );
+                ScaffoldMessenger.of(
+                  widget.parentContext,
+                ).showSnackBar(SnackBar(content: Text('JSON invalide : $e')));
               }
             }
           },

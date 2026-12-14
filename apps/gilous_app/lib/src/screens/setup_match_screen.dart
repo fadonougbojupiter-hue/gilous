@@ -15,8 +15,11 @@ import 'qr_scan_screen.dart';
 enum _SetupTransportMode { localOneDevice, wifiLocal, bluetooth, internet }
 
 class SetupMatchScreen extends ConsumerStatefulWidget {
-  const SetupMatchScreen(
-      {super.key, this.initialJoinTab = false, this.vsBot = false});
+  const SetupMatchScreen({
+    super.key,
+    this.initialJoinTab = false,
+    this.vsBot = false,
+  });
 
   final bool initialJoinTab;
   final bool vsBot;
@@ -54,7 +57,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     _p1Controller = TextEditingController(text: p1);
     _p2Controller = TextEditingController(text: 'Joueur 2');
     _codeController = TextEditingController();
-    _serverUrlController = TextEditingController(text: 'ws://localhost:8080/ws');
+    _serverUrlController = TextEditingController(
+      text: 'ws://localhost:8080/ws',
+    );
     _wifiIpController = TextEditingController();
     _wifiPortController = TextEditingController(text: '8765');
     _mode = widget.initialJoinTab
@@ -198,8 +203,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     RulesConfig rules,
   ) {
     final isHost = !widget.initialJoinTab;
-    final check =
-        isHost ? bleBridge.checkHostSupport() : bleBridge.checkGuestSupport();
+    final check = isHost
+        ? bleBridge.checkHostSupport()
+        : bleBridge.checkGuestSupport();
 
     return Card(
       child: Padding(
@@ -211,7 +217,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               children: <Widget>[
                 const Icon(
                   Icons.bluetooth_rounded,
-                  color: GilousColors.lemonAccent,
+                  color: GilousColors.goldLight,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -227,7 +233,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                   tooltip: 'Aide Bluetooth',
                   icon: const Icon(
                     Icons.help_outline_rounded,
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                     size: 20,
                   ),
                   onPressed: () => _showConnectionHelpDialog(context),
@@ -236,15 +242,14 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
             ),
             const SizedBox(height: 6),
             const _ConnectionHelpBanner(
-              text:
-                  'Activez le Bluetooth sur les deux appareils et autorisez la détection. L\'hôte crée la partie, l\'invité cherche l\'appareil dans la liste.',
-              limitation:
-                  'Limitations : un navigateur (Chrome/Edge uniquement) peut seulement rejoindre ; Safari/iOS Web doivent utiliser Wi-Fi local ou Internet.',
+              text: 'Activez le Bluetooth sur les deux appareils et autorisez la détection. L\'hôte crée la partie, l\'invité cherche l\'appareil dans la liste.',
+              limitation: 'Limitations : un navigateur (Chrome/Edge uniquement) peut seulement rejoindre ; Safari/iOS Web doivent utiliser Wi-Fi local ou Internet.',
             ),
             const SizedBox(height: 8),
             if (!check.supported) ...<Widget>[
               Text(
-                check.reason ?? 'Bluetooth LE non disponible sur cette plateforme.',
+                check.reason ??
+                    'Bluetooth LE non disponible sur cette plateforme.',
                 style: const TextStyle(color: GilousColors.penaltyRed),
               ),
               const SizedBox(height: 12),
@@ -254,7 +259,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 Text(
                   check.reason!,
                   style: const TextStyle(
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                     fontSize: 12,
                   ),
                 ),
@@ -306,15 +311,16 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                       children: <Widget>[
                         Text(
                           '${snapshot.error}',
-                          style: const TextStyle(color: GilousColors.penaltyRed),
+                          style: const TextStyle(
+                            color: GilousColors.penaltyRed,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         _buildFallbackButtons(),
                       ],
                     );
                   }
-                  final devices =
-                      snapshot.data ?? const <DiscoveredBleHost>[];
+                  final devices = snapshot.data ?? const <DiscoveredBleHost>[];
                   if (devices.isEmpty) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,7 +348,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                           (d) => ListTile(
                             leading: const Icon(
                               Icons.bluetooth_connected_rounded,
-                              color: GilousColors.lemonAccent,
+                              color: GilousColors.goldLight,
                             ),
                             title: Text(d.name),
                             subtitle: Text(d.id),
@@ -390,8 +396,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
         ),
         OutlinedButton.icon(
           key: const Key('btn_fallback_internet'),
-          onPressed: () =>
-              setState(() => _mode = _SetupTransportMode.internet),
+          onPressed: () => setState(() => _mode = _SetupTransportMode.internet),
           icon: const Icon(Icons.public_rounded),
           label: const Text('Passer en Internet'),
         ),
@@ -414,8 +419,10 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.wifi_tethering_rounded,
-                    color: GilousColors.lemonAccent),
+                const Icon(
+                  Icons.wifi_tethering_rounded,
+                  color: GilousColors.goldLight,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -428,7 +435,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                   tooltip: 'Aide Wi-Fi local',
                   icon: const Icon(
                     Icons.help_outline_rounded,
-                    color: GilousColors.lemonAccent,
+                    color: GilousColors.goldLight,
                     size: 20,
                   ),
                   onPressed: () => _showConnectionHelpDialog(context),
@@ -437,10 +444,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
             ),
             const SizedBox(height: 6),
             const _ConnectionHelpBanner(
-              text:
-                  'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
-              limitation:
-                  'Sur iOS, le réseau local nécessite une autorisation système. Un navigateur web ne peut pas héberger.',
+              text: 'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
+              limitation: 'Sur iOS, le réseau local nécessite une autorisation système. Un navigateur web ne peut pas héberger.',
             ),
             const SizedBox(height: 8),
             if (!wifiBridge.canHost) ...<Widget>[
@@ -521,8 +526,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     isWifiJoin
                         ? 'Rejoindre une partie Wi-Fi locale'
                         : (widget.initialJoinTab
-                            ? 'Rejoindre une salle Internet'
-                            : 'Créer une salle Internet'),
+                              ? 'Rejoindre une salle Internet'
+                              : 'Créer une salle Internet'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
@@ -532,7 +537,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     tooltip: 'Aide Wi-Fi local',
                     icon: const Icon(
                       Icons.help_outline_rounded,
-                      color: GilousColors.lemonAccent,
+                      color: GilousColors.goldLight,
                       size: 20,
                     ),
                     onPressed: () => _showConnectionHelpDialog(context),
@@ -542,10 +547,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
             if (isWifiJoin) ...<Widget>[
               const SizedBox(height: 6),
               const _ConnectionHelpBanner(
-                text:
-                    'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
-                limitation:
-                    'Sur iOS, le réseau local nécessite d\'accepter l\'autorisation « Réseau local ». Vous pouvez aussi sélectionner la partie détectée ci-dessous.',
+                text: 'Assurez-vous que les deux appareils sont sur le même réseau Wi-Fi. L\'hôte lance la partie et affiche un QR code. L\'invité le scanne.',
+                limitation: 'Sur iOS, le réseau local nécessite d\'accepter l\'autorisation « Réseau local ». Vous pouvez aussi sélectionner la partie détectée ci-dessous.',
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -553,10 +556,10 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 onPressed: () async {
                   final res = await Navigator.of(context)
                       .push<({Uri wsUri, String roomCode})>(
-                    MaterialPageRoute<({Uri wsUri, String roomCode})>(
-                      builder: (_) => const QrScanScreen(),
-                    ),
-                  );
+                        MaterialPageRoute<({Uri wsUri, String roomCode})>(
+                          builder: (_) => const QrScanScreen(),
+                        ),
+                      );
                   if (res != null && mounted) {
                     setState(() {
                       _wifiIpController.text = res.wsUri.host;
@@ -592,18 +595,21 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                           .map(
                             (h) => ListTile(
                               dense: true,
-                              leading: const Icon(Icons.wifi_rounded,
-                                  color: GilousColors.lemonAccent),
+                              leading: const Icon(
+                                Icons.wifi_rounded,
+                                color: GilousColors.goldLight,
+                              ),
                               title: Text(h.name),
-                              subtitle:
-                                  Text('${h.host}:${h.port} · ${h.roomCode}'),
+                              subtitle: Text(
+                                '${h.host}:${h.port} · ${h.roomCode}',
+                              ),
                               trailing: const Icon(Icons.login_rounded),
                               onTap: () {
                                 setState(() {
                                   _wifiIpController.text = h.host;
                                   _wifiPortController.text = '${h.port}';
-                                  _serverUrlController.text =
-                                      h.wsUri.toString();
+                                  _serverUrlController.text = h.wsUri
+                                      .toString();
                                   _codeController.text = h.roomCode;
                                   _remoteError = null;
                                 });
@@ -626,8 +632,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                     child: TextField(
                       key: const Key('input_wifi_ip'),
                       controller: _wifiIpController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: InputDecoration(
                         labelText: 'Adresse IP de l\'hôte',
                         hintText: 'Ex : 192.168.1.15',
@@ -765,7 +772,8 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 }
               },
               icon: Icon(
-                  isWifiJoin ? Icons.wifi_rounded : Icons.public_rounded),
+                isWifiJoin ? Icons.wifi_rounded : Icons.public_rounded,
+              ),
               label: Text(
                 widget.initialJoinTab
                     ? 'Rejoindre la salle'
@@ -793,7 +801,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
               children: <Widget>[
                 const Icon(
                   Icons.phonelink_ring_rounded,
-                  color: GilousColors.lemonAccent,
+                  color: GilousColors.goldLight,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -857,7 +865,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                           ? 'Joueur 2'
                           : _p2Controller.text.trim();
                       final av1 = ref.read(profileProvider).avatarId;
-                      ref.read(localMatchProvider.notifier).startLocalMatch(
+                      ref
+                          .read(localMatchProvider.notifier)
+                          .startLocalMatch(
                             dict: dict,
                             player1: Player(
                               id: 'p1',
@@ -895,10 +905,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(
-                  Icons.smart_toy,
-                  color: GilousColors.lemonAccent,
-                ),
+                const Icon(Icons.smart_toy, color: GilousColors.goldLight),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -948,7 +955,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 return ChoiceChip(
                   label: Text('${entry.key} — ${entry.value}'),
                   selected: selected,
-                  selectedColor: GilousColors.lemonAccent,
+                  selectedColor: GilousColors.goldLight,
                   labelStyle: TextStyle(
                     color: selected
                         ? GilousColors.indigoDeep
@@ -969,7 +976,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                           ? 'Joueur 1'
                           : _p1Controller.text.trim();
                       final av1 = ref.read(profileProvider).avatarId;
-                      ref.read(localMatchProvider.notifier).startLocalMatch(
+                      ref
+                          .read(localMatchProvider.notifier)
+                          .startLocalMatch(
                             dict: dict,
                             player1: Player(
                               id: 'p1',
@@ -1008,7 +1017,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
         return ChoiceChip(
           label: Text('$count'),
           selected: selected,
-          selectedColor: GilousColors.lemonAccent,
+          selectedColor: GilousColors.goldLight,
           labelStyle: TextStyle(
             color: selected ? GilousColors.indigoDeep : GilousColors.textLight,
             fontWeight: FontWeight.w700,
@@ -1023,10 +1032,9 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: GilousColors.indigoCard,
         title: const Row(
           children: <Widget>[
-            Icon(Icons.help_outline_rounded, color: GilousColors.lemonAccent),
+            Icon(Icons.help_outline_rounded, color: GilousColors.goldLight),
             SizedBox(width: 8),
             Expanded(child: Text('Aide à la connexion')),
           ],
@@ -1040,7 +1048,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 'Wi-Fi local (sans Internet)',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: GilousColors.lemonAccent,
+                  color: GilousColors.goldLight,
                 ),
               ),
               SizedBox(height: 4),
@@ -1054,7 +1062,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
                 'Bluetooth LE (sans Internet)',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: GilousColors.lemonAccent,
+                  color: GilousColors.goldLight,
                 ),
               ),
               SizedBox(height: 4),
@@ -1078,10 +1086,7 @@ class _SetupMatchScreenState extends ConsumerState<SetupMatchScreen> {
 }
 
 class _ConnectionHelpBanner extends StatelessWidget {
-  const _ConnectionHelpBanner({
-    required this.text,
-    required this.limitation,
-  });
+  const _ConnectionHelpBanner({required this.text, required this.limitation});
 
   final String text;
   final String limitation;
@@ -1094,7 +1099,7 @@ class _ConnectionHelpBanner extends StatelessWidget {
         color: GilousColors.indigoSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: GilousColors.lemonAccent.withValues(alpha: 0.35),
+          color: GilousColors.goldLight.withValues(alpha: 0.35),
         ),
       ),
       child: Row(
@@ -1105,7 +1110,7 @@ class _ConnectionHelpBanner extends StatelessWidget {
             child: Icon(
               Icons.info_outline_rounded,
               size: 18,
-              color: GilousColors.lemonAccent,
+              color: GilousColors.goldLight,
             ),
           ),
           Expanded(

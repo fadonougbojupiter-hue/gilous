@@ -4,6 +4,7 @@ import 'package:gilous_progress/gilous_progress.dart' as progress;
 
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
 import 'collection_screen.dart';
 
@@ -47,14 +48,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               TextField(
                 controller: _pseudoController,
                 maxLength: 20,
-                decoration: InputDecoration(
-                  labelText: 'Pseudonyme',
-                  filled: true,
-                  fillColor: GilousColors.indigoCard,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                decoration: const InputDecoration(labelText: 'Pseudonyme'),
               ),
               const SizedBox(height: 16),
               Text(
@@ -85,7 +79,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
-                                ? GilousColors.lemonAccent
+                                ? GilousColors.goldLight
                                 : Colors.white.withValues(alpha: 0.12),
                             width: selected ? 2.5 : 1,
                           ),
@@ -152,23 +146,6 @@ class _StatsHeader extends StatelessWidget {
 
   final PlayerProfile profile;
 
-  Color _rankColor(progress.PlayerRank rank) {
-    switch (rank) {
-      case progress.PlayerRank.bronze:
-        return const Color(0xFFCD7F32);
-      case progress.PlayerRank.silver:
-        return const Color(0xFFC0C0C0);
-      case progress.PlayerRank.gold:
-        return const Color(0xFFFFD700);
-      case progress.PlayerRank.platinum:
-        return const Color(0xFFE5E4E2);
-      case progress.PlayerRank.diamond:
-        return const Color(0xFFB9F2FF);
-      case progress.PlayerRank.legend:
-        return const Color(0xFFF7E03C);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final winRate = profile.matchesPlayed > 0
@@ -181,26 +158,14 @@ class _StatsHeader extends StatelessWidget {
         ? (xpCurrent / xpForNextLevel).clamp(0.0, 1.0)
         : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: GilousColors.indigoCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
+    return GilousPanel(
       child: Column(
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: avatarById(profile.avatarId).color
-                    .withValues(alpha: 0.22),
-                child: Icon(
-                  avatarById(profile.avatarId).icon,
-                  size: 36,
-                  color: avatarById(profile.avatarId).color,
-                ),
+              GilousAvatarCircle(
+                avatar: avatarById(profile.avatarId),
+                size: 72,
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -220,29 +185,14 @@ class _StatsHeader extends StatelessWidget {
                         Text(
                           'Niveau ${profile.level}',
                           style: const TextStyle(
-                            color: GilousColors.lemonAccent,
+                            color: GilousColors.goldLight,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _rankColor(profile.rank)
-                                .withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            profile.rank.label,
-                            style: TextStyle(
-                              color: _rankColor(profile.rank),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
+                        GilousRankBadge(
+                          label: profile.rank.label,
+                          color: gilousRankColor(profile.rank),
                         ),
                       ],
                     ),
@@ -289,15 +239,7 @@ class _StatsHeader extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: xpProgress,
-                minHeight: 10,
-                borderRadius: BorderRadius.circular(5),
-                backgroundColor: Colors.white.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  GilousColors.lemonAccent,
-                ),
-              ),
+              GilousXpBar(progress: xpProgress),
             ],
           ),
           const SizedBox(height: 16),

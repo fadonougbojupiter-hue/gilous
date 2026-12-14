@@ -1,11 +1,10 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_progress/gilous_progress.dart' as progress;
 
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
+import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
 import 'arena_screen.dart';
 import 'collection_screen.dart';
@@ -16,15 +15,12 @@ import 'rules_screen.dart';
 import 'settings_screen.dart';
 import 'setup_match_screen.dart';
 
-// Palette premium : bleu nuit cosmique, or et violet (palais magique).
-const Color _goldLight = Color(0xFFFFE27A);
-const Color _gold = Color(0xFFF5B301);
-const Color _goldDeep = Color(0xFFB97A00);
-const Color _violetLight = Color(0xFF7C4DFF);
-const Color _violetDeep = Color(0xFF4A148C);
-const Color _nightTop = Color(0xFF0B1026);
-const Color _nightMid = Color(0xFF1B1050);
-const Color _nightBottom = Color(0xFF2A1470);
+// Palette officielle centralisée (gilous_theme.dart) : alias locaux courts.
+const Color _goldLight = GilousColors.goldLight;
+const Color _gold = GilousColors.gold;
+const Color _goldDeep = GilousColors.goldDeep;
+const Color _violetLight = GilousColors.violetLight;
+const Color _violetDeep = GilousColors.violetDeep;
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -36,229 +32,196 @@ class HomeScreen extends ConsumerWidget {
     final savedMatch = ref.watch(savedActiveMatchProvider);
 
     return Scaffold(
-      backgroundColor: _nightTop,
-      body: Stack(
-        children: <Widget>[
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[_nightTop, _nightMid, _nightBottom],
-                ),
-              ),
-            ),
-          ),
-          const Positioned.fill(
-            child: CustomPaint(painter: _StarfieldPainter()),
-          ),
-          Positioned(
-            top: -70,
-            right: -50,
-            child: _GlowCircle(color: _gold.withValues(alpha: 0.16), size: 190),
-          ),
-          Positioned(
-            bottom: -80,
-            left: -60,
-            child: _GlowCircle(
-              color: _violetLight.withValues(alpha: 0.22),
-              size: 220,
-            ),
-          ),
-          ResponsiveBody(
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _ProgressionHeader(profile: profile),
-                      const SizedBox(height: 8),
-                      const _PremiumLogo(),
-                      const SizedBox(height: 10),
-                      const _InfoPill(),
-                      const SizedBox(height: 14),
-                      if (savedMatch != null && dictAsync.hasValue) ...<Widget>[
-                        PremiumButton(
-                          key: const Key('btn_resume_match'),
-                          icon: Icons.restore_rounded,
-                          label: 'Reprendre la partie sauvegardée',
-                          gradientColors: const <Color>[
-                            _violetLight,
-                            _violetDeep,
-                          ],
-                          height: 50,
-                          fontSize: 15,
-                          onPressed: () {
-                            ref
-                                .read(localMatchProvider.notifier)
-                                .resumeSavedMatch(
-                                  dict: dictAsync.requireValue,
-                                  saved: savedMatch,
-                                );
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const GameFlowScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                      ],
+      backgroundColor: Colors.transparent,
+      body: GilousBackground(
+        child: ResponsiveBody(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _ProgressionHeader(profile: profile),
+                    const SizedBox(height: 8),
+                    const _PremiumLogo(),
+                    const SizedBox(height: 10),
+                    const _InfoPill(),
+                    const SizedBox(height: 14),
+                    if (savedMatch != null && dictAsync.hasValue) ...<Widget>[
                       PremiumButton(
-                        key: const Key('btn_create_match'),
-                        icon: Icons.play_arrow_rounded,
-                        label: 'Créer une partie',
-                        gradientColors: const <Color>[
-                          _goldLight,
-                          _gold,
-                          _goldDeep,
-                        ],
-                        textColor: const Color(0xFF2A1A00),
-                        height: 62,
-                        fontSize: 21,
-                        iconSize: 30,
-                        onPressed: dictAsync.hasValue
-                            ? () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const SetupMatchScreen(
-                                    initialJoinTab: false,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 8),
-                      PremiumButton(
-                        key: const Key('btn_join_match'),
-                        icon: Icons.group_add_rounded,
-                        label: 'Rejoindre',
+                        key: const Key('btn_resume_match'),
+                        icon: Icons.restore_rounded,
+                        label: 'Reprendre la partie sauvegardée',
                         gradientColors: const <Color>[
                           _violetLight,
                           _violetDeep,
                         ],
-                        height: 56,
-                        fontSize: 19,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                const SetupMatchScreen(initialJoinTab: true),
-                          ),
-                        ),
+                        height: 50,
+                        fontSize: 15,
+                        onPressed: () {
+                          ref
+                              .read(localMatchProvider.notifier)
+                              .resumeSavedMatch(
+                                dict: dictAsync.requireValue,
+                                saved: savedMatch,
+                              );
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const GameFlowScreen(),
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 8),
-                      PremiumButton(
-                        key: const Key('btn_vs_bot'),
-                        icon: Icons.smart_toy,
-                        label: 'Contre le bot',
-                        gradientColors: const <Color>[
-                          Color(0xFFFFD54F),
-                          Color(0xFFFB8C00),
-                        ],
-                        textColor: const Color(0xFF2A1A00),
-                        height: 56,
-                        fontSize: 19,
-                        onPressed: dictAsync.hasValue
-                            ? () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const SetupMatchScreen(vsBot: true),
-                                ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _gridButton(
-                              key: const Key('btn_history'),
-                              icon: Icons.history_rounded,
-                              label: 'Historique',
-                              onPressed: () =>
-                                  _push(context, const HistoryScreen()),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _gridButton(
-                              key: const Key('btn_settings'),
-                              icon: Icons.settings_rounded,
-                              label: 'Paramètres',
-                              onPressed: () =>
-                                  _push(context, const SettingsScreen()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _gridButton(
-                              key: const Key('btn_collection'),
-                              icon: Icons.emoji_events_rounded,
-                              label: 'Collection',
-                              onPressed: () =>
-                                  _push(context, const CollectionScreen()),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _gridButton(
-                              key: const Key('btn_arena'),
-                              icon: Icons.sports_esports_rounded,
-                              label: 'Arène',
-                              onPressed: () =>
-                                  _push(context, const ArenaScreen()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Center(
-                        child: SizedBox(
-                          width: 250,
-                          child: PremiumButton(
-                            key: const Key('btn_rules'),
-                            icon: Icons.menu_book_rounded,
-                            label: 'Règles du jeu',
-                            gradientColors: const <Color>[
-                              _violetLight,
-                              _violetDeep,
-                            ],
-                            height: 50,
-                            fontSize: 16,
-                            onPressed: () =>
-                                _push(context, const RulesScreen()),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Padding(
-                        padding: EdgeInsets.only(right: 4),
-                        child: Text(
-                          'Joue · Réfléchis · Gagne',
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            color: _goldLight,
-                            fontSize: 13,
-                            fontStyle: FontStyle.italic,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                     ],
-                  ),
+                    PremiumButton(
+                      key: const Key('btn_create_match'),
+                      icon: Icons.play_arrow_rounded,
+                      label: 'Créer une partie',
+                      gradientColors: const <Color>[
+                        _goldLight,
+                        _gold,
+                        _goldDeep,
+                      ],
+                      textColor: const Color(0xFF2A1A00),
+                      height: 56,
+                      fontSize: 20,
+                      iconSize: 28,
+                      onPressed: dictAsync.hasValue
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SetupMatchScreen(
+                                  initialJoinTab: false,
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    PremiumButton(
+                      key: const Key('btn_join_match'),
+                      icon: Icons.group_add_rounded,
+                      label: 'Rejoindre',
+                      gradientColors: const <Color>[_violetLight, _violetDeep],
+                      height: 52,
+                      fontSize: 18,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const SetupMatchScreen(initialJoinTab: true),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    PremiumButton(
+                      key: const Key('btn_vs_bot'),
+                      icon: Icons.smart_toy,
+                      label: 'Contre le bot',
+                      gradientColors: const <Color>[
+                        Color(0xFFFFD54F),
+                        Color(0xFFFB8C00),
+                      ],
+                      textColor: const Color(0xFF2A1A00),
+                      height: 52,
+                      fontSize: 18,
+                      onPressed: dictAsync.hasValue
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const SetupMatchScreen(vsBot: true),
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _gridButton(
+                            key: const Key('btn_history'),
+                            icon: Icons.history_rounded,
+                            label: 'Historique',
+                            onPressed: () =>
+                                _push(context, const HistoryScreen()),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _gridButton(
+                            key: const Key('btn_settings'),
+                            icon: Icons.settings_rounded,
+                            label: 'Paramètres',
+                            onPressed: () =>
+                                _push(context, const SettingsScreen()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _gridButton(
+                            key: const Key('btn_collection'),
+                            icon: Icons.emoji_events_rounded,
+                            label: 'Collection',
+                            onPressed: () =>
+                                _push(context, const CollectionScreen()),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _gridButton(
+                            key: const Key('btn_arena'),
+                            icon: Icons.sports_esports_rounded,
+                            label: 'Arène',
+                            onPressed: () =>
+                                _push(context, const ArenaScreen()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: SizedBox(
+                        width: 240,
+                        child: PremiumButton(
+                          key: const Key('btn_rules'),
+                          icon: Icons.menu_book_rounded,
+                          label: 'Règles du jeu',
+                          gradientColors: const <Color>[
+                            _violetLight,
+                            _violetDeep,
+                          ],
+                          height: 46,
+                          fontSize: 15,
+                          onPressed: () => _push(context, const RulesScreen()),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Padding(
+                      padding: EdgeInsets.only(right: 4),
+                      child: Text(
+                        'Joue · Réfléchis · Gagne',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          color: _goldLight,
+                          fontSize: 13,
+                          fontStyle: FontStyle.italic,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -274,9 +237,9 @@ class HomeScreen extends ConsumerWidget {
       icon: icon,
       label: label,
       gradientColors: const <Color>[Color(0xFF2A1A6E), Color(0xFF1B1050)],
-      height: 52,
-      fontSize: 16,
-      iconSize: 22,
+      height: 48,
+      fontSize: 15,
+      iconSize: 21,
       borderRadius: 16,
       onPressed: onPressed,
     );
@@ -302,53 +265,19 @@ class _ProgressionHeader extends StatelessWidget {
         : 0.0;
     final avatar = avatarById(profile.avatarId);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            const Color(0xFF24307E).withValues(alpha: 0.92),
-            const Color(0xFF1B1050).withValues(alpha: 0.92),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _gold.withValues(alpha: 0.55), width: 1.2),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+    return GilousPanel(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              InkWell(
-                borderRadius: BorderRadius.circular(30),
+              GilousAvatarCircle(
+                avatar: avatar,
+                size: 40,
                 onTap: () => _pushProfile(context),
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: avatar.color.withValues(alpha: 0.22),
-                    border: Border.all(color: _gold, width: 2.2),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: _gold.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                      ),
-                    ],
-                  ),
-                  child: Icon(avatar.icon, size: 28, color: avatar.color),
-                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,15 +288,17 @@ class _ProgressionHeader extends StatelessWidget {
                         profile.pseudo,
                         style: const TextStyle(
                           color: Colors.white,
+                          fontFamily: 'Poppins',
                           fontWeight: FontWeight.w700,
                           fontSize: 18,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
@@ -378,28 +309,9 @@ class _ProgressionHeader extends StatelessWidget {
                             fontSize: 13,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _rankColor(profile.rank)
-                                .withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: _rankColor(profile.rank)
-                                  .withValues(alpha: 0.6),
-                            ),
-                          ),
-                          child: Text(
-                            profile.rank.label,
-                            style: TextStyle(
-                              color: _rankColor(profile.rank),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
-                            ),
-                          ),
+                        GilousRankBadge(
+                          label: profile.rank.label,
+                          color: gilousRankColor(profile.rank),
                         ),
                       ],
                     ),
@@ -410,25 +322,28 @@ class _ProgressionHeader extends StatelessWidget {
                 key: const Key('btn_settings_gear'),
                 icon: const Icon(Icons.settings_rounded, color: _goldLight),
                 tooltip: 'Paramètres',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(36, 36),
+                  padding: EdgeInsets.zero,
+                ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const SettingsScreen(),
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 key: const Key('btn_profile'),
                 onPressed: () => _pushProfile(context),
-                icon: const Icon(Icons.person_outline_rounded, size: 16),
+                icon: const Icon(Icons.person_outline_rounded, size: 14),
                 label: const Text('Profil'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: const Color(0xFF2A1A00),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 10,
                     vertical: 8,
                   ),
+                  minimumSize: const Size(0, 36),
                   textStyle: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -440,14 +355,14 @@ class _ProgressionHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
               Text(
                 'XP : $xpCurrent / $xpForNextLevel',
                 style: const TextStyle(
-                  color: Colors.white70,
+                  color: GilousColors.lavender,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -455,32 +370,15 @@ class _ProgressionHeader extends StatelessWidget {
               Text(
                 'PR : ${profile.pr}',
                 style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
+                  color: GilousColors.lavender,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              height: 10,
-              color: Colors.white.withValues(alpha: 0.12),
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: xpProgress,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[_goldLight, _gold, _goldDeep],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(height: 6),
+          GilousXpBar(progress: xpProgress),
         ],
       ),
     );
@@ -490,66 +388,37 @@ class _ProgressionHeader extends StatelessWidget {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
-
-  Color _rankColor(progress.PlayerRank rank) {
-    switch (rank) {
-      case progress.PlayerRank.bronze:
-        return const Color(0xFFCD7F32);
-      case progress.PlayerRank.silver:
-        return const Color(0xFFC0C0C0);
-      case progress.PlayerRank.gold:
-        return const Color(0xFFFFD700);
-      case progress.PlayerRank.platinum:
-        return const Color(0xFFE5E4E2);
-      case progress.PlayerRank.diamond:
-        return const Color(0xFFB9F2FF);
-      case progress.PlayerRank.legend:
-        return const Color(0xFFF7E03C);
-    }
-  }
 }
 
-/// Bouton premium reutilisable : degrade, bordure doree, ombre et leger
-/// effet d'echelle au toucher.
-class PremiumButton extends StatefulWidget {
-  const PremiumButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.gradientColors,
-    this.textColor = Colors.white,
-    this.onPressed,
-    this.height = 58,
-    this.iconSize = 26,
-    this.fontSize = 18,
-    this.borderRadius = 28,
+class _FloatingLetterTile extends StatefulWidget {
+  const _FloatingLetterTile({
+    required this.letter,
+    required this.rotation,
+    this.size = 44,
+    this.phase = 0,
   });
 
-  final IconData icon;
-  final String label;
-  final List<Color> gradientColors;
-  final Color textColor;
-  final VoidCallback? onPressed;
-  final double height;
-  final double iconSize;
-  final double fontSize;
-  final double borderRadius;
+  final String letter;
+  final double rotation;
+  final double size;
+  final int phase;
 
   @override
-  State<PremiumButton> createState() => _PremiumButtonState();
+  State<_FloatingLetterTile> createState() => _FloatingLetterTileState();
 }
 
-class _PremiumButtonState extends State<PremiumButton>
+class _FloatingLetterTileState extends State<_FloatingLetterTile>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 110),
-    reverseDuration: const Duration(milliseconds: 170),
+    duration: Duration(milliseconds: 3200 + widget.phase * 450),
   );
-  late final Animation<double> _scale = Tween<double>(
-    begin: 1.0,
-    end: 0.96,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward(); // derive lente unique, pas de repetition infinie
+  }
 
   @override
   void dispose() {
@@ -559,87 +428,12 @@ class _PremiumButtonState extends State<PremiumButton>
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null;
-    final content = Container(
-      height: widget.height,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: widget.gradientColors,
-        ),
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        border: Border.all(
-          color: _goldLight.withValues(alpha: 0.75),
-          width: 1.4,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 14,
-            offset: const Offset(0, 7),
-          ),
-          BoxShadow(
-            color: _gold.withValues(alpha: 0.22),
-            blurRadius: 20,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Icon(widget.icon, color: widget.textColor, size: widget.iconSize),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              widget.label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: widget.textColor,
-                fontSize: widget.fontSize,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Poppins',
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return GestureDetector(
-      onTapDown: enabled ? (_) => _controller.forward() : null,
-      onTapUp: enabled ? (_) => _controller.reverse() : null,
-      onTapCancel: enabled ? () => _controller.reverse() : null,
-      onTap: widget.onPressed,
-      child: AnimatedBuilder(
-        animation: _scale,
-        builder: (context, child) =>
-            Transform.scale(scale: _scale.value, child: child),
-        child: enabled ? content : Opacity(opacity: 0.55, child: content),
-      ),
-    );
-  }
-}
-
-class _FloatingLetterTile extends StatelessWidget {
-  const _FloatingLetterTile({
-    required this.letter,
-    required this.rotation,
-    this.size = 46,
-  });
-
-  final String letter;
-  final double rotation;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: rotation,
+    final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final tile = Transform.rotate(
+      angle: widget.rotation,
       child: Container(
-        width: size,
-        height: size,
+        width: widget.size,
+        height: widget.size,
         decoration: BoxDecoration(
           color: GilousColors.creamTile,
           borderRadius: BorderRadius.circular(10),
@@ -650,20 +444,33 @@ class _FloatingLetterTile extends StatelessWidget {
               blurRadius: 7,
               offset: const Offset(2, 4),
             ),
+            BoxShadow(
+              color: GilousColors.gold.withValues(alpha: 0.18),
+              blurRadius: 10,
+            ),
           ],
         ),
         child: Center(
           child: Text(
-            letter,
-            style: const TextStyle(
+            widget.letter,
+            style: TextStyle(
               fontFamily: 'Poppins',
               fontWeight: FontWeight.w700,
-              fontSize: 22,
+              fontSize: widget.size * 0.48,
               color: GilousColors.indigoDeep,
             ),
           ),
         ),
       ),
+    );
+    if (reduced) return tile;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final dy = -3.0 + 6.0 * _controller.value;
+        return Transform.translate(offset: Offset(0, dy), child: child);
+      },
+      child: tile,
     );
   }
 }
@@ -676,77 +483,115 @@ class _PremiumLogo extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final tile = w < 360 ? 38.0 : 46.0;
+        final small = w < 360;
+        final s = small ? 0.82 : 1.0;
+        double sz(double v) => v * s;
         return SizedBox(
-          height: 186,
+          height: small ? 190 : 206,
           child: Stack(
             children: <Widget>[
+              // Halo doré/violet derrière le logo central.
+              Center(
+                child: Container(
+                  width: small ? 210 : 250,
+                  height: small ? 130 : 150,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: <Color>[
+                        GilousColors.gold.withValues(alpha: 0.20),
+                        GilousColors.violetLight.withValues(alpha: 0.10),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Lettres flottantes : réparties autour du logo, jamais sur
+              // le texte central (M déplacée en bas à gauche du livre).
               Positioned(
-                left: w * 0.04,
-                top: 34,
+                left: w * 0.02,
+                top: 36,
                 child: _FloatingLetterTile(
                   letter: 'G',
                   rotation: -0.18,
-                  size: tile,
+                  size: sz(44),
+                  phase: 0,
                 ),
               ),
               Positioned(
-                left: w * 0.36,
-                top: 0,
+                left: w * 0.20,
+                top: 2,
                 child: _FloatingLetterTile(
                   letter: 'A',
                   rotation: 0.12,
-                  size: tile,
+                  size: sz(38),
+                  phase: 1,
                 ),
               ),
               Positioned(
-                right: w * 0.05,
-                top: 18,
+                right: w * 0.03,
+                top: 20,
                 child: _FloatingLetterTile(
                   letter: 'Z',
-                  rotation: 0.2,
-                  size: tile,
+                  rotation: 0.20,
+                  size: sz(42),
+                  phase: 2,
                 ),
               ),
               Positioned(
-                left: w * 0.08,
-                bottom: 26,
+                left: w * 0.04,
+                bottom: 16,
                 child: _FloatingLetterTile(
                   letter: 'Q',
                   rotation: 0.15,
-                  size: tile,
+                  size: sz(36),
+                  phase: 3,
                 ),
               ),
               Positioned(
-                left: w * 0.46,
-                bottom: 0,
+                left: w * 0.27,
+                bottom: 2,
                 child: _FloatingLetterTile(
                   letter: 'M',
-                  rotation: -0.1,
-                  size: tile,
+                  rotation: -0.10,
+                  size: sz(40),
+                  phase: 4,
                 ),
               ),
               Positioned(
-                right: w * 0.08,
-                bottom: 34,
+                right: w * 0.06,
+                bottom: 30,
                 child: _FloatingLetterTile(
                   letter: 'B',
                   rotation: -0.15,
-                  size: tile,
+                  size: sz(38),
+                  phase: 5,
                 ),
               ),
               Positioned.fill(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    const Text('👑', style: TextStyle(fontSize: 24)),
-                    _goldText('A à Z', 34),
-                    _goldText('Gilous', 44),
+                    const Text('👑', style: TextStyle(fontSize: 30)),
                     const SizedBox(height: 2),
-                    const Icon(
-                      Icons.auto_stories_rounded,
-                      color: _goldLight,
-                      size: 24,
+                    _goldText('A à Z', small ? 30 : 34),
+                    _goldText('Gilous', small ? 40 : 46),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: GilousColors.gold.withValues(alpha: 0.18),
+                        border: Border.all(
+                          color: GilousColors.goldLight.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.auto_stories_rounded,
+                        color: _goldLight,
+                        size: 22,
+                      ),
                     ),
                   ],
                 ),
@@ -827,53 +672,4 @@ class _InfoPill extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GlowCircle extends StatelessWidget {
-  const _GlowCircle({required this.color, required this.size});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: <Color>[color, color.withValues(alpha: 0)],
-        ),
-      ),
-    );
-  }
-}
-
-class _StarfieldPainter extends CustomPainter {
-  const _StarfieldPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final random = Random(42);
-    final paint = Paint();
-    for (var i = 0; i < 110; i++) {
-      final x = random.nextDouble() * size.width;
-      final y = random.nextDouble() * size.height;
-      final r = 0.6 + random.nextDouble() * 1.5;
-      final gold = random.nextDouble() < 0.22;
-      paint.color = (gold ? _goldLight : Colors.white).withValues(
-        alpha: 0.25 + random.nextDouble() * 0.6,
-      );
-      canvas.drawCircle(Offset(x, y), r, paint);
-      if (gold && r > 1.6) {
-        paint.strokeWidth = 1.1;
-        canvas.drawLine(Offset(x - 4, y), Offset(x + 4, y), paint);
-        canvas.drawLine(Offset(x, y - 4), Offset(x, y + 4), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

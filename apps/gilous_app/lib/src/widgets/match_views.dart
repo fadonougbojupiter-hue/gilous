@@ -4,6 +4,7 @@ import 'package:gilous_engine/gilous_engine.dart';
 
 import '../theme/gilous_theme.dart';
 import 'countdown_badge.dart';
+import 'gilous_design.dart';
 import 'letter_tile.dart';
 
 class MatchScoreHeader extends StatelessWidget {
@@ -25,40 +26,37 @@ class MatchScoreHeader extends StatelessWidget {
     final s1 = snapshot.totalScores[p1.id] ?? 0;
     final s2 = snapshot.totalScores[p2.id] ?? 0;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Column(
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: GilousColors.lemonAccent,
-                      ),
+    return GilousPanel(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: GilousColors.goldLight),
+              ),
+              if (remaining != null) CountdownBadge(remaining: remaining!),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: <Widget>[
+              _PlayerScoreChip(player: p1, score: s1),
+              const Text(
+                'VS',
+                style: TextStyle(
+                  color: GilousColors.textMuted,
+                  fontWeight: FontWeight.w800,
                 ),
-                if (remaining != null) CountdownBadge(remaining: remaining!),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: <Widget>[
-                _PlayerScoreChip(player: p1, score: s1),
-                const Text(
-                  'VS',
-                  style: TextStyle(
-                    color: GilousColors.textMuted,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                _PlayerScoreChip(player: p2, score: s2),
-              ],
-            ),
-          ],
-        ),
+              ),
+              _PlayerScoreChip(player: p2, score: s2),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -88,7 +86,7 @@ class _PlayerScoreChip extends StatelessWidget {
             fontFamily: 'Poppins',
             fontWeight: FontWeight.w700,
             fontSize: 18,
-            color: GilousColors.lemonAccent,
+            color: GilousColors.goldLight,
           ),
         ),
       ],
@@ -97,10 +95,7 @@ class _PlayerScoreChip extends StatelessWidget {
 }
 
 class _TileDragData {
-  const _TileDragData({
-    required this.sourceIndex,
-    required this.fromWord,
-  });
+  const _TileDragData({required this.sourceIndex, required this.fromWord});
 
   final int sourceIndex;
   final bool fromWord;
@@ -252,11 +247,10 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
           scale: hovered ? 1.08 : 1.0,
           duration: const Duration(milliseconds: 120),
           child: Draggable<_TileDragData>(
-            key: ValueKey<String>('drag_${fromWord ? 'word' : 'pool'}_$sourceIndex'),
-            data: _TileDragData(
-              sourceIndex: sourceIndex,
-              fromWord: fromWord,
+            key: ValueKey<String>(
+              'drag_${fromWord ? 'word' : 'pool'}_$sourceIndex',
             ),
+            data: _TileDragData(sourceIndex: sourceIndex, fromWord: fromWord),
             maxSimultaneousDrags: canDrag ? 1 : 0,
             feedback: Material(
               color: Colors.transparent,
@@ -337,8 +331,8 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isHovered
-                      ? GilousColors.lemonAccent
-                      : GilousColors.lemonAccent.withValues(alpha: 0.45),
+                      ? GilousColors.goldLight
+                      : GilousColors.goldLight.withValues(alpha: 0.45),
                   width: isHovered ? 2.0 : 1.0,
                 ),
               ),
@@ -387,14 +381,16 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
               !widget.isBot && details.data.fromWord,
           onAcceptWithDetails: (details) => _handleDropOnPoolZone(details.data),
           builder: (context, candidateData, rejectedData) {
-            final isReturning = candidateData.any((d) => d != null && d.fromWord);
+            final isReturning = candidateData.any(
+              (d) => d != null && d.fromWord,
+            );
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isReturning
-                      ? GilousColors.lemonAccent.withValues(alpha: 0.75)
+                      ? GilousColors.goldLight.withValues(alpha: 0.75)
                       : Colors.transparent,
                   width: 1.5,
                 ),
@@ -405,26 +401,24 @@ class _TactileWordSearchViewState extends State<TactileWordSearchView> {
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 8,
-                  children: List<Widget>.generate(
-                    _displayOrder.length,
-                    (poolIdx) {
-                      final srcIdx = _displayOrder[poolIdx];
-                      final used = _selectedSourceIndices.contains(srcIdx);
-                      return _buildDraggableSlot(
-                        sourceIndex: srcIdx,
-                        fromWord: false,
-                        size: 50,
-                        highlight: false,
-                        used: used,
-                        tileKey: Key('pool_tile_$srcIdx'),
-                        canAccept: (data) =>
-                            data.fromWord || data.sourceIndex != srcIdx,
-                        onAccept: (data) =>
-                            _handleDropOnPoolSlot(data, poolIdx),
-                        onTap: () => _tapPoolTile(srcIdx),
-                      );
-                    },
-                  ),
+                  children: List<Widget>.generate(_displayOrder.length, (
+                    poolIdx,
+                  ) {
+                    final srcIdx = _displayOrder[poolIdx];
+                    final used = _selectedSourceIndices.contains(srcIdx);
+                    return _buildDraggableSlot(
+                      sourceIndex: srcIdx,
+                      fromWord: false,
+                      size: 50,
+                      highlight: false,
+                      used: used,
+                      tileKey: Key('pool_tile_$srcIdx'),
+                      canAccept: (data) =>
+                          data.fromWord || data.sourceIndex != srcIdx,
+                      onAccept: (data) => _handleDropOnPoolSlot(data, poolIdx),
+                      onTap: () => _tapPoolTile(srcIdx),
+                    );
+                  }),
                 ),
               ),
             );
@@ -510,24 +504,13 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
   }
 
   Future<void> _confirmAbandon() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Abandonner le match ?'),
-        content: const Text(
-          'Si vous abandonnez, vous perdez le departage donc le match.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Continuer'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Abandonner'),
-          ),
-        ],
-      ),
+    final confirmed = await showGilousConfirmDialog(
+      context,
+      title: 'Abandonner le match ?',
+      message: 'Si vous abandonnez, vous perdez le départage donc le match.',
+      confirmLabel: 'Abandonner',
+      cancelLabel: 'Continuer',
+      icon: Icons.flag_rounded,
     );
     if (confirmed ?? false) widget.onAbandon();
   }
@@ -546,9 +529,8 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
               children: <Widget>[
                 Text(
                   'Epreuve n° ${trial.number}',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: GilousColors.lemonAccent,
-                      ),
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(color: GilousColors.goldLight),
                 ),
                 CountdownBadge(remaining: widget.remaining),
               ],
@@ -605,7 +587,7 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
                   '${a.rawWord.toUpperCase()} ${a.valid ? '✓' : '✗'}',
                   style: TextStyle(
                     color: a.valid
-                        ? GilousColors.lemonAccent
+                        ? GilousColors.goldLight
                         : GilousColors.textMuted,
                   ),
                 ),
@@ -621,9 +603,7 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
             labelText: 'Votre mot',
             filled: true,
             fillColor: GilousColors.indigoCard,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onSubmitted: (value) {
             widget.onSubmit(value);
@@ -635,7 +615,7 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
           Text(
             widget.feedback!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: GilousColors.lemonAccent),
+            style: const TextStyle(color: GilousColors.goldLight),
           ),
         ],
         const Spacer(),
@@ -646,10 +626,7 @@ class _TiebreakTrialViewState extends State<TiebreakTrialView> {
           },
           child: const Text('Valider'),
         ),
-        TextButton(
-          onPressed: _confirmAbandon,
-          child: const Text('Abandonner'),
-        ),
+        TextButton(onPressed: _confirmAbandon, child: const Text('Abandonner')),
       ],
     );
   }
