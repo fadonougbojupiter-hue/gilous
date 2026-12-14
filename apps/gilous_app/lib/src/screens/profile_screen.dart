@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
 import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
+import 'account_screen.dart';
 import 'collection_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -113,6 +114,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Navigator.of(context).pop();
                 },
                 child: const Text('Enregistrer'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('btn_go_account'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: GilousColors.textLight,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AccountScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.account_circle_rounded),
+                label: const Text('Compte & synchronisation'),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
