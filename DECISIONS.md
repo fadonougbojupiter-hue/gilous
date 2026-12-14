@@ -61,3 +61,10 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
   ajoutees au manifeste Android.
 - Test widget deterministe : J1 soumet CHATS (5 pts) pour ne plus dependre
   du tirage aleatoire du premier joueur.
+
+
+## 26. Refonte UI page d'accueil premium (2026-12-14)
+- `home_screen.dart` réécrit : fond bleu nuit cosmique (dégradé + étoiles `CustomPaint` + halos or/violet), header profil royal (avatar, pseudo tappable, Niveau, badge Rang, barre XP dorée, engrenage Paramètres), logo central en `Stack` (couronne, textes dorés `ShaderMask`, icône `auto_stories`, 6 tuiles lettres flottantes G/A/Z/Q/M/B), pastille info étoilée, `PremiumButton` réutilisable (dégradés, bordure dorée, ombres, scale 0.96 au toucher) pour Créer/Rejoindre/Bot + reprise de partie, grille 2x2 (Historique, Paramètres, Collection, Arène), bouton Règles centré.
+- Aucune logique métier modifiée : mêmes providers Riverpod, mêmes clés de test (`btn_*`), mêmes navigations ; pseudo tappable vers Profil restauré ; coffre récompenses quotidiennes omis (fonctionnalité inexistante).
+- Responsive vérifié par tests (390x844 et 1280x800) : `SingleChildScrollView` + `Flexible`, aucun overflow ; contenu ajusté pour que `btn_rules` soit visible sans scroll à 390x844.
+- Tests : app +32 verts, analyze 0 erreur (34 infos préexistantes). Pas de build APK (instruction utilisateur).

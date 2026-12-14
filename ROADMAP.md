@@ -188,3 +188,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
   "non supporte" sur Redmi 14C) ; permissions legacy ajoutees.
 - Tests : app +32, engine +18, server +6, analyze 0 erreur.
 - Build APK differe sur instruction utilisateur (feu vert a venir).
+
+
+## Refonte UI page d'accueil premium (2026-12-14)
+- Fait : refonte visuelle complète de `home_screen.dart` (bleu nuit cosmique, or, violet) sans toucher à la logique métier ; header profil/XP, logo central avec lettres flottantes, 3 `PremiumButton`, grille 2x2, bouton Règles, fond étoilé. Tests app +32 verts, analyze 0 erreur. Commit `feat: refonte UI page d'accueil premium`. Build APK en attente du feu vert utilisateur.
