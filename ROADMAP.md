@@ -200,3 +200,8 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 ## Finition graphique Fantasy Royal — terminée
 - [x] Système de design centralisé, accueil raffiné (logo, lettres flottantes, profil), tous les écrans harmonisés, responsive vérifié (360x640, 390x844, 412x915, tablette/desktop).
 - [x] `flutter analyze` sans erreur, `flutter test` vert (33 tests).
+
+## Comptes joueurs + synchro Supabase Free (2026-12-14)
+- Migrations SQL versionnées dans `supabase/migrations/` (tables `profiles`, `progress_events`, `unlocks`, RLS, RPC `apply_match_event`/`delete_my_account`) : à appliquer par le propriétaire dans le dashboard Supabase (SQL Editor) ou via Supabase CLI — aucun accès SQL distant depuis ce poste, tests d'intégration réels (RLS croisée, anon refusé, inscription app/Web) en attente de cette application.
+- Projet Supabase Free : pause après 7 jours d'inactivité (réveil manuel), pas de SMTP gratuit → récupération de mot de passe par e-mail indisponible pour l'instant.
+- Secrets GitHub Pages à créer par le propriétaire : `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique uniquement) pour injecter les `--dart-define` dans le build Web.
