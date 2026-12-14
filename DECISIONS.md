@@ -76,3 +76,5 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 - Tests avant builds : app +32 verts, analyze 0 erreur. Commit `build: versions finales avec refonte accueil`.
 
 25. **CI analyse (14/12/2026)** : --no-fatal-infos sur dart analyze et flutter analyze (warnings toujours fatals) ; infos underscore locales corrigees dans gilous_app (makeSnap/makeCtrl pour eviter les collisions avec les locales snap/ctrl, parametre inutilise de searchRevealRemaining supprime).
+
+26. **Correction CI analyse (14/12/2026)** : Dart 3.14 rejette --no-fatal-infos sur dart analyze (exit 64, Cannot negate option) ; les infos y sont deja non fatales par defaut et les warnings fatals, donc flag retire de la commande Dart du CI et conserve uniquement pour flutter analyze.
