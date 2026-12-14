@@ -57,7 +57,7 @@ class _Bridge {
 
 void main() {
   late FrenchDictionary dict;
-  DateTime _now = DateTime(2026, 1, 1, 12, 0);
+  DateTime now = DateTime(2026, 1, 1, 12, 0);
 
   setUp(() {
     dict = FrenchDictionary.fromData(
@@ -69,10 +69,10 @@ void main() {
       },
       tiebreakWords: const <String>['MAISON'],
     );
-    _now = DateTime(2026, 1, 1, 12, 0);
+    now = DateTime(2026, 1, 1, 12, 0);
   });
 
-  MatchSnapshot _snap({
+  MatchSnapshot makeSnap({
     required RoundPhase phase,
     String announcerId = _kHuman,
     String chooserId = _kBot,
@@ -113,7 +113,7 @@ void main() {
     );
   }
 
-  BotController _ctrl({
+  BotController makeCtrl({
     int level = 3,
     int seed = 1,
     required _Bridge bridge,
@@ -127,7 +127,7 @@ void main() {
         botId: _kBot,
         humanId: _kHuman,
         snapshot: () => snap,
-        now: () => _now,
+        now: () => now,
         announceCategory: bridge.announce,
         pickLetter: bridge.pick,
         submitWord: bridge.submit,
@@ -138,14 +138,14 @@ void main() {
   group('BotController - constitution (Section 8 bis)', () {
     test('annonce voyelle si trop peu de voyelles, delai 400-1200 ms', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.announcing,
         announcerId: _kBot,
         chooserId: _kHuman,
         picks: const <LetterPick>[],
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
       );
-      _ctrl(level: 4, seed: 1, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(level: 4, seed: 1, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.schedules.length, 1);
       expect(
         bridge.schedules.single.delay.inMilliseconds,
@@ -157,7 +157,7 @@ void main() {
 
     test('annonce consonne si trop de voyelles', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.announcing,
         announcerId: _kBot,
         chooserId: _kHuman,
@@ -169,9 +169,9 @@ void main() {
           LetterPick(roundNumber: 1, order: 5, announcerId: _kHuman, category: LetterCategory.vowel, chooserId: _kBot, letter: 'O', source: LetterSource.manual, penalty: 0),
           LetterPick(roundNumber: 1, order: 6, announcerId: _kBot, category: LetterCategory.vowel, chooserId: _kHuman, letter: 'U', source: LetterSource.manual, penalty: 0),
         ],
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
       );
-      _ctrl(level: 4, seed: 2, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(level: 4, seed: 2, bridge: bridge, snap: snap).onStateChanged();
       bridge.schedules.single.callback();
       expect(bridge.announces, <LetterCategory>[LetterCategory.consonant]);
     });
@@ -179,15 +179,15 @@ void main() {
     test('choisit une lettre de la categorie annoncee (niveau 4, sans erreur)', () {
       for (var seed = 1; seed <= 50; seed++) {
         final bridge = _Bridge();
-        final snap = _snap(
+        final snap = makeSnap(
           phase: RoundPhase.picking,
           announcerId: _kHuman,
           chooserId: _kBot,
           picks: _picks9.sublist(0, 3),
-          phaseStartedAt: _now,
+          phaseStartedAt: now,
           category: LetterCategory.vowel,
         );
-        _ctrl(level: 4, seed: seed, bridge: bridge, snap: snap).onStateChanged();
+        makeCtrl(level: 4, seed: seed, bridge: bridge, snap: snap).onStateChanged();
         expect(bridge.schedules.length, 1);
         expect(
           bridge.schedules.single.delay.inMilliseconds,
@@ -206,15 +206,15 @@ void main() {
       var total = 0;
       for (var seed = 1; seed <= 300; seed++) {
         final bridge = _Bridge();
-        final snap = _snap(
+        final snap = makeSnap(
           phase: RoundPhase.picking,
           announcerId: _kHuman,
           chooserId: _kBot,
           picks: _picks9.sublist(0, 3),
-          phaseStartedAt: _now,
+          phaseStartedAt: now,
           category: LetterCategory.vowel,
         );
-        _ctrl(level: 1, seed: seed, bridge: bridge, snap: snap).onStateChanged();
+        makeCtrl(level: 1, seed: seed, bridge: bridge, snap: snap).onStateChanged();
         if (bridge.schedules.isNotEmpty) {
           bridge.schedules.single.callback();
           total++;
@@ -232,13 +232,13 @@ void main() {
   group('BotController - recherche de mot (Section 8 bis)', () {
     test('valide aussitot si le joueur a deja soumis', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         picks: _picks9,
         subs: <String, Submission>{_kHuman: _sub(_kHuman, 'CHAT')},
       );
-      _ctrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.submits.length, 1);
       expect(bridge.submits.single, isNotEmpty);
       expect(bridge.schedules, isEmpty);
@@ -249,13 +249,13 @@ void main() {
 
     test('soumet en silence immediatement au debut de la recherche (sans attente)', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         picks: _picks9,
       );
       final sw = Stopwatch()..start();
-      _ctrl(level: 2, seed: 5, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(level: 2, seed: 5, bridge: bridge, snap: snap).onStateChanged();
       sw.stop();
       expect(bridge.schedules, isEmpty);
       expect(bridge.submits.length, 1);
@@ -269,12 +269,12 @@ void main() {
       String? mot;
       for (var i = 0; i < 3; i++) {
         final bridge = _Bridge();
-        final snap = _snap(
+        final snap = makeSnap(
           phase: RoundPhase.searching,
-          phaseStartedAt: _now,
+          phaseStartedAt: now,
           picks: _picks9,
         );
-        _ctrl(level: 3, seed: 42, bridge: bridge, snap: snap).onStateChanged();
+        makeCtrl(level: 3, seed: 42, bridge: bridge, snap: snap).onStateChanged();
         expect(bridge.schedules, isEmpty);
         mot ??= bridge.submits.single;
         expect(bridge.submits.single, mot);
@@ -286,13 +286,13 @@ void main() {
       String? avecZzzz;
       for (final humain in <String>['CHAT', 'ZZZZ']) {
         final bridge = _Bridge();
-        final snap = _snap(
+        final snap = makeSnap(
           phase: RoundPhase.searching,
-          phaseStartedAt: _now,
+          phaseStartedAt: now,
           picks: _picks9,
           subs: <String, Submission>{_kHuman: _sub(_kHuman, humain)},
         );
-        _ctrl(level: 2, seed: 7, bridge: bridge, snap: snap).onStateChanged();
+        makeCtrl(level: 2, seed: 7, bridge: bridge, snap: snap).onStateChanged();
         expect(bridge.submits.length, 1);
         if (humain == 'CHAT') {
           avecChat = bridge.submits.single;
@@ -306,28 +306,28 @@ void main() {
 
     test('ne soumet jamais apres la fin de la partie', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         picks: _picks9,
         subs: <String, Submission>{_kHuman: _sub(_kHuman, 'CHAT')},
         status: MatchStatus.finished,
       );
-      _ctrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(seed: 1, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.submits, isEmpty);
       expect(bridge.schedules, isEmpty);
     });
 
     test('dispose empeche le rappel du timer en attente', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.announcing,
         announcerId: _kBot,
         chooserId: _kHuman,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         picks: const <LetterPick>[],
       );
-      final c = _ctrl(level: 2, seed: 5, bridge: bridge, snap: snap);
+      final c = makeCtrl(level: 2, seed: 5, bridge: bridge, snap: snap);
       c.onStateChanged();
       expect(bridge.schedules.length, 1);
       c.dispose();
@@ -337,26 +337,26 @@ void main() {
   });
 
   group('BotController - departage v2 (Phase 13, §8 bis)', () {
-    TiebreakState _tbTrial() => TiebreakState(
+    TiebreakState tbTrial() => TiebreakState(
           trials: <TiebreakTrial>[
             TiebreakTrial(
               number: 1,
               letters: _letters9,
-              startedAt: _now,
+              startedAt: now,
             ),
           ],
         );
 
     test('niveau 5 : instant dans [25,80] s puis meilleur mot formable', () {
       final bridge = _Bridge();
-      final snap = _snap(
+      final snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         subs: <String, Submission>{},
         status: MatchStatus.tiebreak,
-        tiebreak: _tbTrial(),
+        tiebreak: tbTrial(),
       );
-      _ctrl(level: 5, seed: 1, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(level: 5, seed: 1, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.schedules, hasLength(1));
       expect(bridge.schedules.single.delay.inSeconds,
           inInclusiveRange(25, 80));
@@ -372,14 +372,14 @@ void main() {
       const dicoTest = <String>{'CHATSELAN', 'CHAT', 'CHATS', 'MAISON'};
       for (var seed = 1; seed <= 200; seed++) {
         final bridge = _Bridge();
-        final snap = _snap(
+        final snap = makeSnap(
           phase: RoundPhase.searching,
-          phaseStartedAt: _now,
+          phaseStartedAt: now,
           subs: <String, Submission>{},
           status: MatchStatus.tiebreak,
-          tiebreak: _tbTrial(),
+          tiebreak: tbTrial(),
         );
-        _ctrl(level: 1, seed: seed, bridge: bridge, snap: snap)
+        makeCtrl(level: 1, seed: seed, bridge: bridge, snap: snap)
             .onStateChanged();
         if (bridge.schedules.isEmpty) {
           // Le bot ne trouve pas pendant cette epreuve : rien de prevu.
@@ -404,23 +404,23 @@ void main() {
 
     test('epreuve suivante : le bot replanifie pour le nouveau tirage', () {
       final bridge = _Bridge();
-      var snap = _snap(
+      var snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         subs: <String, Submission>{},
         status: MatchStatus.tiebreak,
-        tiebreak: _tbTrial(),
+        tiebreak: tbTrial(),
       );
-      final ctrl = _ctrl(level: 5, seed: 3, bridge: bridge, snap: snap);
+      final ctrl = makeCtrl(level: 5, seed: 3, bridge: bridge, snap: snap);
       ctrl.onStateChanged();
       if (bridge.schedules.isNotEmpty) {
         bridge.schedules.single.callback();
         bridge.schedules.clear();
       }
       // Nouvelle epreuve (numero 2, autres lettres).
-      snap = _snap(
+      snap = makeSnap(
         phase: RoundPhase.searching,
-        phaseStartedAt: _now,
+        phaseStartedAt: now,
         subs: <String, Submission>{},
         status: MatchStatus.tiebreak,
         tiebreak: TiebreakState(
@@ -428,19 +428,19 @@ void main() {
             TiebreakTrial(
               number: 1,
               letters: _letters9,
-              startedAt: _now,
-              endedAt: _now.add(const Duration(minutes: 3)),
+              startedAt: now,
+              endedAt: now.add(const Duration(minutes: 3)),
             ),
             TiebreakTrial(
               number: 2,
               letters: _letters9,
-              startedAt: _now.add(const Duration(minutes: 3)),
+              startedAt: now.add(const Duration(minutes: 3)),
             ),
           ],
         ),
       );
       // Nouveau controleur pointant sur le nouvel instantane (meme pont).
-      _ctrl(level: 5, seed: 3, bridge: bridge, snap: snap).onStateChanged();
+      makeCtrl(level: 5, seed: 3, bridge: bridge, snap: snap).onStateChanged();
       expect(bridge.schedules.length, lessThanOrEqualTo(1));
       ctrl.dispose();
     });

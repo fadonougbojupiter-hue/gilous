@@ -227,7 +227,7 @@ class GameFlowScreen extends ConsumerWidget {
       final rem =
           controller.activeSearchRemaining(now) ??
           const RulesConfig.provisional().searchDuration;
-      final reveal = controller.searchRevealRemaining(now);
+      final reveal = controller.searchRevealRemaining();
       if (reveal != null) {
         return _SearchRevealView(letters: round.letters, remaining: reveal);
       }

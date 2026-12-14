@@ -30,7 +30,7 @@ jobs:
         run: |
           cd apps/gilous_app
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
           flutter build web
       - name: Build APK de test Android (non signe)

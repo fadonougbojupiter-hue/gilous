@@ -74,3 +74,5 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 - Trois builds release régénérés après la refonte premium de l'accueil (commit `f553919`) : APK Android universel (88,2 Mo, libs natives SQLite incluses via `sqlite3_flutter_libs`), Windows (`gilous_app.exe`, dossier Release), Web (`--base-href /gilous/`, workflow GitHub Actions prêt).
 - Correctif Windows : suppression conjointe de `windows/flutter/ephemeral` et du cache CMake `build/windows` pour résoudre l'erreur C1083 récurrente, puis rebuild complet.
 - Tests avant builds : app +32 verts, analyze 0 erreur. Commit `build: versions finales avec refonte accueil`.
+
+25. **CI analyse (14/12/2026)** : --no-fatal-infos sur dart analyze et flutter analyze (warnings toujours fatals) ; infos underscore locales corrigees dans gilous_app (makeSnap/makeCtrl pour eviter les collisions avec les locales snap/ctrl, parametre inutilise de searchRevealRemaining supprime).

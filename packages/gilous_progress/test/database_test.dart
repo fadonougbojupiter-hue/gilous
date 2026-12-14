@@ -1,6 +1,5 @@
 import 'package:gilous_progress/gilous_progress.dart';
 import 'package:test/test.dart';
-import 'package:matcher/matcher.dart' show isNull, isNotNull;
 
 void main() {
   group('ProgressDatabase', () {

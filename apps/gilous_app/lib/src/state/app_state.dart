@@ -790,7 +790,7 @@ class LocalMatchController extends StateNotifier<LocalMatchUiState?> {
 
   /// Temps restant d'affichage des 9 lettres en grand avant le chrono
   /// de recherche (Chantier 2 : 5 s). Null quand le chrono a demarre.
-  Duration? searchRevealRemaining(DateTime _now) {
+  Duration? searchRevealRemaining() {
     if (_revealTicks <= 0) return null;
     return Duration(milliseconds: _revealTicks * 250);
   }
