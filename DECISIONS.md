@@ -68,3 +68,9 @@ Ce fichier consigne les décisions techniques réversibles et clarifications min
 - Aucune logique métier modifiée : mêmes providers Riverpod, mêmes clés de test (`btn_*`), mêmes navigations ; pseudo tappable vers Profil restauré ; coffre récompenses quotidiennes omis (fonctionnalité inexistante).
 - Responsive vérifié par tests (390x844 et 1280x800) : `SingleChildScrollView` + `Flexible`, aucun overflow ; contenu ajusté pour que `btn_rules` soit visible sans scroll à 390x844.
 - Tests : app +32 verts, analyze 0 erreur (34 infos préexistantes). Pas de build APK (instruction utilisateur).
+
+
+## 27. Builds finaux avec refonte accueil (2026-12-14)
+- Trois builds release régénérés après la refonte premium de l'accueil (commit `f553919`) : APK Android universel (88,2 Mo, libs natives SQLite incluses via `sqlite3_flutter_libs`), Windows (`gilous_app.exe`, dossier Release), Web (`--base-href /gilous/`, workflow GitHub Actions prêt).
+- Correctif Windows : suppression conjointe de `windows/flutter/ephemeral` et du cache CMake `build/windows` pour résoudre l'erreur C1083 récurrente, puis rebuild complet.
+- Tests avant builds : app +32 verts, analyze 0 erreur. Commit `build: versions finales avec refonte accueil`.

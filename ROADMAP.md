@@ -192,3 +192,7 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 
 ## Refonte UI page d'accueil premium (2026-12-14)
 - Fait : refonte visuelle complète de `home_screen.dart` (bleu nuit cosmique, or, violet) sans toucher à la logique métier ; header profil/XP, logo central avec lettres flottantes, 3 `PremiumButton`, grille 2x2, bouton Règles, fond étoilé. Tests app +32 verts, analyze 0 erreur. Commit `feat: refonte UI page d'accueil premium`. Build APK en attente du feu vert utilisateur.
+
+
+## Builds finaux avec refonte accueil (2026-12-14)
+- Fait : APK Android, Windows et Web régénérés en release avec la refonte premium de l'accueil. Artefacts dans `apps/gilous_app/build/` (APK `app-release.apk`, Windows `x64/runner/Release/`, Web `web/`). Commit `build: versions finales avec refonte accueil` poussé sur `origin/master`.
