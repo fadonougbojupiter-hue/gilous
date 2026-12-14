@@ -2,6 +2,7 @@ import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 
 import 'local_storage_service.dart';
+import 'sync_event.dart';
 
 /// Résultat de l'application d'une progression de fin de match.
 class ProgressionResult {
@@ -28,6 +29,18 @@ class ProgressionService {
   ) async {
     final computed = await _computeProfile(snapshot, playerId);
     await _storage.saveFullProfile(computed.profile);
+    // Offline-first : l'evenement (faits uniquement) est enfile meme hors
+    // ligne ; SyncService le poussera au retour du reseau. Un echec ici ne
+    // doit jamais casser la progression locale deja sauvegardee.
+    try {
+      final event = SyncEventFactory.eventFor(
+        snapshot,
+        playerId,
+        pseudo: computed.profile.pseudo,
+        winStreak: computed.profile.currentWinStreak,
+      );
+      await _storage.enqueueSyncEvent(event);
+    } catch (_) {}
     final unlocked = await _checkAchievements(snapshot, playerId);
     await _checkChallenges(snapshot, playerId);
     return ProgressionResult(

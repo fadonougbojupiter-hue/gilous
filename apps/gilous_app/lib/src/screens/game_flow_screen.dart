@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_dict/gilous_dict.dart';
@@ -804,6 +805,9 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
           .applyMatchResult(snap, human.id);
       await ref.read(profileProvider.notifier).refresh();
       ref.invalidate(challengeProgressProvider);
+      try {
+        unawaited(ref.read(syncServiceProvider).syncNow());
+      } catch (_) {}
       if (!mounted) return;
       setState(() => _xpGain = result.xpGain);
       if (result.unlockedAchievements.isNotEmpty) {

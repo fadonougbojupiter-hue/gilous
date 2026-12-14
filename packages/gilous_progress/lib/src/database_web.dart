@@ -21,12 +21,30 @@ class StatRow {
   final int bestScore;
 }
 
+class SyncEventRow {
+  const SyncEventRow({
+    required this.idClient,
+    required this.payloadJson,
+    required this.createdAt,
+    this.syncedAt,
+    this.attempts = 0,
+  });
+
+  final String idClient;
+  final String payloadJson;
+  final DateTime createdAt;
+  final DateTime? syncedAt;
+  final int attempts;
+}
+
 class ProgressDatabase {
   ProgressDatabase();
 
   ProgressDatabase.withExecutor(dynamic executor);
 
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  final List<SyncEventRow> _syncEvents = [];
 
   PlayerProfile? _profile;
   final Map<String, AchievementProgress> _achievements = {};
@@ -91,6 +109,48 @@ class ProgressDatabase {
   Future<void> saveChallenge(ChallengeProgress challenge) async {
     _challenges['${challenge.chapterIndex}:${challenge.challengeIndex}'] =
         challenge;
+  }
+
+  Future<void> enqueueSyncEvent({
+    required String idClient,
+    required String payloadJson,
+    required DateTime createdAt,
+  }) async {
+    _syncEvents.removeWhere((e) => e.idClient == idClient);
+    _syncEvents.add(SyncEventRow(
+      idClient: idClient,
+      payloadJson: payloadJson,
+      createdAt: createdAt,
+    ));
+  }
+
+  Future<List<SyncEventRow>> loadSyncEventRows() async =>
+      List.of(_syncEvents);
+
+  Future<void> markSyncEventSynced(String idClient, DateTime at) async {
+    final i = _syncEvents.indexWhere((e) => e.idClient == idClient);
+    if (i < 0) return;
+    final e = _syncEvents[i];
+    _syncEvents[i] = SyncEventRow(
+      idClient: e.idClient,
+      payloadJson: e.payloadJson,
+      createdAt: e.createdAt,
+      syncedAt: at,
+      attempts: e.attempts,
+    );
+  }
+
+  Future<void> incrementSyncEventAttempts(String idClient) async {
+    final i = _syncEvents.indexWhere((e) => e.idClient == idClient);
+    if (i < 0) return;
+    final e = _syncEvents[i];
+    _syncEvents[i] = SyncEventRow(
+      idClient: e.idClient,
+      payloadJson: e.payloadJson,
+      createdAt: e.createdAt,
+      syncedAt: e.syncedAt,
+      attempts: e.attempts + 1,
+    );
   }
 
   Future<void> migrateFromSharedPrefs({

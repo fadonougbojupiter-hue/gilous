@@ -52,6 +52,7 @@ dependencies:
     path: ../../packages/gilous_server
   gilous_progress:
     path: ../../packages/gilous_progress
+  supabase_flutter: ^2.18.5
 
 dev_dependencies:
   flutter_test:

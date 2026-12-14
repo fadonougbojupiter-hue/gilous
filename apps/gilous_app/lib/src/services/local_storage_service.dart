@@ -4,6 +4,8 @@ import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sync_event.dart';
+
 /// Persistance locale multiplateforme (Android, iOS, Windows, macOS, Web).
 /// Utilise Drift/SQLite comme stockage principal, avec migration depuis SharedPreferences.
 class LocalStorageService {
@@ -12,6 +14,7 @@ class LocalStorageService {
   static const String _kHistoryKey = 'gilous_history_v1';
   static const String _kActiveMatchKey = 'gilous_active_match_v1';
   static const String _kMigrationDoneKey = 'gilous_migration_v1';
+  static const String _kSyncEventsKey = 'gilous_sync_events_v1';
 
   /// Kinds de debloquage Drift (table unlocks) : theme / avatar.
   static const int unlockKindTheme = 1;
@@ -334,4 +337,114 @@ class LocalStorageService {
   }
 
   ProgressDatabase get db => _db;
+
+  // --- File d'evenements de synchro (offline-first) ---
+  // Source principale : Drift. Miroir SharedPreferences pour survivre au
+  // redemarrage sur Web (stub memoire) : union par id_client a la lecture,
+  // synced_at non nul l'emporte. Rien n'est supprime avant confirmation
+  // serveur (markSyncEventSynced uniquement apres succes RPC).
+
+  Future<void> enqueueSyncEvent(SyncEvent event) async {
+    await _maybeMigrate();
+    try {
+      await _db.enqueueSyncEvent(
+        idClient: event.idClient,
+        payloadJson: jsonEncode(event.payload),
+        createdAt: event.createdAt,
+      );
+    } catch (_) {}
+    final mirror = await _loadSyncMirror();
+    mirror.removeWhere((e) => e.idClient == event.idClient);
+    mirror.add(event);
+    await _saveSyncMirror(mirror);
+  }
+
+  Future<List<SyncEvent>> loadSyncEvents() async {
+    await _maybeMigrate();
+    final byId = <String, SyncEvent>{};
+    try {
+      for (final row in await _db.loadSyncEventRows()) {
+        byId[row.idClient] = SyncEvent(
+          idClient: row.idClient,
+          payload: Map<String, dynamic>.from(
+            jsonDecode(row.payloadJson) as Map,
+          ),
+          createdAt: row.createdAt,
+          syncedAt: row.syncedAt,
+          attempts: row.attempts,
+        );
+      }
+    } catch (_) {}
+    for (final e in await _loadSyncMirror()) {
+      final existing = byId[e.idClient];
+      if (existing == null) {
+        byId[e.idClient] = e;
+      } else if (existing.syncedAt == null && e.syncedAt != null) {
+        byId[e.idClient] = existing.copyWith(
+          syncedAt: e.syncedAt,
+          attempts: e.attempts > existing.attempts
+              ? e.attempts
+              : existing.attempts,
+        );
+      }
+    }
+    final list = byId.values.toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return list;
+  }
+
+  Future<List<SyncEvent>> loadPendingSyncEvents() async {
+    final all = await loadSyncEvents();
+    return all.where((e) => !e.isSynced).toList();
+  }
+
+  Future<void> markSyncEventSynced(String idClient, DateTime at) async {
+    await _maybeMigrate();
+    try {
+      await _db.markSyncEventSynced(idClient, at);
+    } catch (_) {}
+    final mirror = await _loadSyncMirror();
+    for (var i = 0; i < mirror.length; i++) {
+      if (mirror[i].idClient == idClient) {
+        mirror[i] = mirror[i].copyWith(syncedAt: at);
+      }
+    }
+    await _saveSyncMirror(mirror);
+  }
+
+  Future<void> incrementSyncEventAttempts(String idClient) async {
+    await _maybeMigrate();
+    try {
+      await _db.incrementSyncEventAttempts(idClient);
+    } catch (_) {}
+    final mirror = await _loadSyncMirror();
+    for (var i = 0; i < mirror.length; i++) {
+      if (mirror[i].idClient == idClient) {
+        mirror[i] = mirror[i].copyWith(attempts: mirror[i].attempts + 1);
+      }
+    }
+    await _saveSyncMirror(mirror);
+  }
+
+  Future<List<SyncEvent>> _loadSyncMirror() async {
+    final p = await _getPrefs();
+    final raw = p?.getString(_kSyncEventsKey);
+    if (raw == null) return <SyncEvent>[];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list
+          .map((e) => SyncEvent.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return <SyncEvent>[];
+    }
+  }
+
+  Future<void> _saveSyncMirror(List<SyncEvent> events) async {
+    final p = await _getPrefs();
+    await p?.setString(
+      _kSyncEventsKey,
+      jsonEncode(events.map((e) => e.toJson()).toList()),
+    );
+  }
 }

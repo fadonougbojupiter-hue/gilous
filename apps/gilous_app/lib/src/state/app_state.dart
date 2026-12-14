@@ -8,7 +8,9 @@ import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 
+import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/sync_service.dart';
 import '../theme/gilous_theme.dart';
 import '../services/progression_service.dart';
 import '../services/sound_service.dart';
@@ -20,6 +22,25 @@ final progressionServiceProvider = Provider<ProgressionService>((ref) {
 
 final localStorageProvider = Provider<LocalStorageService>((ref) {
   return LocalStorageService();
+});
+
+final authServiceProvider = Provider<AuthService>((ref) {
+  return AuthService.instance;
+});
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final auth = ref.read(authServiceProvider);
+  final sync = SyncService(
+    storage: ref.read(localStorageProvider),
+    auth: auth,
+    gateway: SupabaseSyncGateway(auth),
+    onReconciled: () async {
+      await ref.read(profileProvider.notifier).refresh();
+    },
+  );
+  ref.onDispose(sync.dispose);
+  unawaited(sync.refreshPendingCount());
+  return sync;
 });
 
 final soundServiceProvider = Provider<SoundService>((ref) {

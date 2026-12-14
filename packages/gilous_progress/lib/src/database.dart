@@ -1,5 +1,6 @@
 library gilous_progress.database;
 
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:gilous_progress/gilous_progress.dart';
@@ -74,12 +75,24 @@ class ChallengeRows extends Table {
   Set<Column<Object>>? get primaryKey => {chapterIndex, challengeIndex};
 }
 
+class SyncEventRows extends Table {
+  TextColumn get idClient => text()();
+  TextColumn get payloadJson => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get syncedAt => dateTime().nullable()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>>? get primaryKey => {idClient};
+}
+
 @DriftDatabase(tables: [
   ProfileRows,
   StatRows,
   AchievementRows,
   UnlockRows,
   ChallengeRows,
+  SyncEventRows,
 ])
 class ProgressDatabase extends _$ProgressDatabase {
   ProgressDatabase() : super(_open());
@@ -89,7 +102,16 @@ class ProgressDatabase extends _$ProgressDatabase {
   static QueryExecutor _open() => NativeDatabase.memory();
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(syncEventRows);
+          }
+        },
+      );
 
   // --- Profile ---
 
@@ -286,6 +308,39 @@ class ProgressDatabase extends _$ProgressDatabase {
         ),
       ),
     );
+  }
+
+  // --- Sync events (offline-first) ---
+
+  Future<void> enqueueSyncEvent({
+    required String idClient,
+    required String payloadJson,
+    required DateTime createdAt,
+  }) async {
+    await into(syncEventRows).insertOnConflictUpdate(
+      SyncEventRowsCompanion(
+        idClient: Value(idClient),
+        payloadJson: Value(payloadJson),
+        createdAt: Value(createdAt),
+      ),
+    );
+  }
+
+  Future<List<SyncEventRow>> loadSyncEventRows() =>
+      select(syncEventRows).get();
+
+  Future<void> markSyncEventSynced(String idClient, DateTime at) async {
+    await (update(syncEventRows)..where((t) => t.idClient.equals(idClient)))
+        .write(SyncEventRowsCompanion(syncedAt: Value(at)));
+  }
+
+  Future<void> incrementSyncEventAttempts(String idClient) async {
+    final row = await (select(syncEventRows)
+          ..where((t) => t.idClient.equals(idClient)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await (update(syncEventRows)..where((t) => t.idClient.equals(idClient)))
+        .write(SyncEventRowsCompanion(attempts: Value(row.attempts + 1)));
   }
 
   // --- Migration from SharedPreferences ---

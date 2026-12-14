@@ -1,13 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/screens/home_screen.dart';
+import 'src/services/auth_service.dart';
 import 'src/state/app_state.dart';
 import 'src/theme/gilous_theme.dart';
 import 'src/widgets/gilous_design.dart';
 
-void main() {
-  runApp(const ProviderScope(child: GilousApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Supabase est optionnel : sans --dart-define (ou en cas d'echec
+  // d'initialisation), l'app demarre normalement en mode invite.
+  await AuthService.init();
+  final container = ProviderContainer();
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const GilousApp(),
+    ),
+  );
+  // Synchro au demarrage (reouverture de l'app) : pousse les evenements
+  // en attente si une session est active, sinon ne fait rien.
+  unawaited(container.read(syncServiceProvider).syncNow());
 }
 
 class GilousApp extends ConsumerWidget {

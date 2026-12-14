@@ -2196,6 +2196,321 @@ class ChallengeRowsCompanion extends UpdateCompanion<ChallengeRow> {
   }
 }
 
+class $SyncEventRowsTable extends SyncEventRows
+    with TableInfo<$SyncEventRowsTable, SyncEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncEventRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idClientMeta =
+      const VerificationMeta('idClient');
+  @override
+  late final GeneratedColumn<String> idClient = GeneratedColumn<String>(
+      'id_client', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _syncedAtMeta =
+      const VerificationMeta('syncedAt');
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+      'synced_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _attemptsMeta =
+      const VerificationMeta('attempts');
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+      'attempts', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [idClient, payloadJson, createdAt, syncedAt, attempts];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_event_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncEventRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id_client')) {
+      context.handle(_idClientMeta,
+          idClient.isAcceptableOrUnknown(data['id_client']!, _idClientMeta));
+    } else if (isInserting) {
+      context.missing(_idClientMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(_syncedAtMeta,
+          syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta));
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(_attemptsMeta,
+          attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {idClient};
+  @override
+  SyncEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncEventRow(
+      idClient: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id_client'])!,
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      syncedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}synced_at']),
+      attempts: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attempts'])!,
+    );
+  }
+
+  @override
+  $SyncEventRowsTable createAlias(String alias) {
+    return $SyncEventRowsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncEventRow extends DataClass implements Insertable<SyncEventRow> {
+  final String idClient;
+  final String payloadJson;
+  final DateTime createdAt;
+  final DateTime? syncedAt;
+  final int attempts;
+  const SyncEventRow(
+      {required this.idClient,
+      required this.payloadJson,
+      required this.createdAt,
+      this.syncedAt,
+      required this.attempts});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id_client'] = Variable<String>(idClient);
+    map['payload_json'] = Variable<String>(payloadJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
+    }
+    map['attempts'] = Variable<int>(attempts);
+    return map;
+  }
+
+  SyncEventRowsCompanion toCompanion(bool nullToAbsent) {
+    return SyncEventRowsCompanion(
+      idClient: Value(idClient),
+      payloadJson: Value(payloadJson),
+      createdAt: Value(createdAt),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+      attempts: Value(attempts),
+    );
+  }
+
+  factory SyncEventRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncEventRow(
+      idClient: serializer.fromJson<String>(json['idClient']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'idClient': serializer.toJson<String>(idClient),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
+      'attempts': serializer.toJson<int>(attempts),
+    };
+  }
+
+  SyncEventRow copyWith(
+          {String? idClient,
+          String? payloadJson,
+          DateTime? createdAt,
+          Value<DateTime?> syncedAt = const Value.absent(),
+          int? attempts}) =>
+      SyncEventRow(
+        idClient: idClient ?? this.idClient,
+        payloadJson: payloadJson ?? this.payloadJson,
+        createdAt: createdAt ?? this.createdAt,
+        syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+        attempts: attempts ?? this.attempts,
+      );
+  SyncEventRow copyWithCompanion(SyncEventRowsCompanion data) {
+    return SyncEventRow(
+      idClient: data.idClient.present ? data.idClient.value : this.idClient,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncEventRow(')
+          ..write('idClient: $idClient, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('attempts: $attempts')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(idClient, payloadJson, createdAt, syncedAt, attempts);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncEventRow &&
+          other.idClient == this.idClient &&
+          other.payloadJson == this.payloadJson &&
+          other.createdAt == this.createdAt &&
+          other.syncedAt == this.syncedAt &&
+          other.attempts == this.attempts);
+}
+
+class SyncEventRowsCompanion extends UpdateCompanion<SyncEventRow> {
+  final Value<String> idClient;
+  final Value<String> payloadJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> syncedAt;
+  final Value<int> attempts;
+  final Value<int> rowid;
+  const SyncEventRowsCompanion({
+    this.idClient = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncEventRowsCompanion.insert({
+    required String idClient,
+    required String payloadJson,
+    required DateTime createdAt,
+    this.syncedAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : idClient = Value(idClient),
+        payloadJson = Value(payloadJson),
+        createdAt = Value(createdAt);
+  static Insertable<SyncEventRow> custom({
+    Expression<String>? idClient,
+    Expression<String>? payloadJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? syncedAt,
+    Expression<int>? attempts,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (idClient != null) 'id_client': idClient,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (attempts != null) 'attempts': attempts,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncEventRowsCompanion copyWith(
+      {Value<String>? idClient,
+      Value<String>? payloadJson,
+      Value<DateTime>? createdAt,
+      Value<DateTime?>? syncedAt,
+      Value<int>? attempts,
+      Value<int>? rowid}) {
+    return SyncEventRowsCompanion(
+      idClient: idClient ?? this.idClient,
+      payloadJson: payloadJson ?? this.payloadJson,
+      createdAt: createdAt ?? this.createdAt,
+      syncedAt: syncedAt ?? this.syncedAt,
+      attempts: attempts ?? this.attempts,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (idClient.present) {
+      map['id_client'] = Variable<String>(idClient.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncEventRowsCompanion(')
+          ..write('idClient: $idClient, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$ProgressDatabase extends GeneratedDatabase {
   _$ProgressDatabase(QueryExecutor e) : super(e);
   $ProgressDatabaseManager get managers => $ProgressDatabaseManager(this);
@@ -2205,12 +2520,19 @@ abstract class _$ProgressDatabase extends GeneratedDatabase {
       $AchievementRowsTable(this);
   late final $UnlockRowsTable unlockRows = $UnlockRowsTable(this);
   late final $ChallengeRowsTable challengeRows = $ChallengeRowsTable(this);
+  late final $SyncEventRowsTable syncEventRows = $SyncEventRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [profileRows, statRows, achievementRows, unlockRows, challengeRows];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        profileRows,
+        statRows,
+        achievementRows,
+        unlockRows,
+        challengeRows,
+        syncEventRows
+      ];
 }
 
 typedef $$ProfileRowsTableCreateCompanionBuilder = ProfileRowsCompanion
@@ -3317,6 +3639,180 @@ typedef $$ChallengeRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     ChallengeRow,
     PrefetchHooks Function()>;
+typedef $$SyncEventRowsTableCreateCompanionBuilder = SyncEventRowsCompanion
+    Function({
+  required String idClient,
+  required String payloadJson,
+  required DateTime createdAt,
+  Value<DateTime?> syncedAt,
+  Value<int> attempts,
+  Value<int> rowid,
+});
+typedef $$SyncEventRowsTableUpdateCompanionBuilder = SyncEventRowsCompanion
+    Function({
+  Value<String> idClient,
+  Value<String> payloadJson,
+  Value<DateTime> createdAt,
+  Value<DateTime?> syncedAt,
+  Value<int> attempts,
+  Value<int> rowid,
+});
+
+class $$SyncEventRowsTableFilterComposer
+    extends Composer<_$ProgressDatabase, $SyncEventRowsTable> {
+  $$SyncEventRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get idClient => $composableBuilder(
+      column: $table.idClient, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncEventRowsTableOrderingComposer
+    extends Composer<_$ProgressDatabase, $SyncEventRowsTable> {
+  $$SyncEventRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get idClient => $composableBuilder(
+      column: $table.idClient, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+      column: $table.syncedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncEventRowsTableAnnotationComposer
+    extends Composer<_$ProgressDatabase, $SyncEventRowsTable> {
+  $$SyncEventRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get idClient =>
+      $composableBuilder(column: $table.idClient, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+}
+
+class $$SyncEventRowsTableTableManager extends RootTableManager<
+    _$ProgressDatabase,
+    $SyncEventRowsTable,
+    SyncEventRow,
+    $$SyncEventRowsTableFilterComposer,
+    $$SyncEventRowsTableOrderingComposer,
+    $$SyncEventRowsTableAnnotationComposer,
+    $$SyncEventRowsTableCreateCompanionBuilder,
+    $$SyncEventRowsTableUpdateCompanionBuilder,
+    (
+      SyncEventRow,
+      BaseReferences<_$ProgressDatabase, $SyncEventRowsTable, SyncEventRow>
+    ),
+    SyncEventRow,
+    PrefetchHooks Function()> {
+  $$SyncEventRowsTableTableManager(
+      _$ProgressDatabase db, $SyncEventRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncEventRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncEventRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncEventRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> idClient = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> syncedAt = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncEventRowsCompanion(
+            idClient: idClient,
+            payloadJson: payloadJson,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            attempts: attempts,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String idClient,
+            required String payloadJson,
+            required DateTime createdAt,
+            Value<DateTime?> syncedAt = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncEventRowsCompanion.insert(
+            idClient: idClient,
+            payloadJson: payloadJson,
+            createdAt: createdAt,
+            syncedAt: syncedAt,
+            attempts: attempts,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncEventRowsTableProcessedTableManager = ProcessedTableManager<
+    _$ProgressDatabase,
+    $SyncEventRowsTable,
+    SyncEventRow,
+    $$SyncEventRowsTableFilterComposer,
+    $$SyncEventRowsTableOrderingComposer,
+    $$SyncEventRowsTableAnnotationComposer,
+    $$SyncEventRowsTableCreateCompanionBuilder,
+    $$SyncEventRowsTableUpdateCompanionBuilder,
+    (
+      SyncEventRow,
+      BaseReferences<_$ProgressDatabase, $SyncEventRowsTable, SyncEventRow>
+    ),
+    SyncEventRow,
+    PrefetchHooks Function()>;
 
 class $ProgressDatabaseManager {
   final _$ProgressDatabase _db;
@@ -3331,4 +3827,6 @@ class $ProgressDatabaseManager {
       $$UnlockRowsTableTableManager(_db, _db.unlockRows);
   $$ChallengeRowsTableTableManager get challengeRows =>
       $$ChallengeRowsTableTableManager(_db, _db.challengeRows);
+  $$SyncEventRowsTableTableManager get syncEventRows =>
+      $$SyncEventRowsTableTableManager(_db, _db.syncEventRows);
 }

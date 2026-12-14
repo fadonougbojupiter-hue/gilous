@@ -45,7 +45,7 @@ jobs:
       - name: Construction Web pour GitHub Pages
         working-directory: ./apps/gilous_app
         run: |
-          flutter build web --release --base-href "/gilous/" --no-web-resources-cdn
+          flutter build web --release --base-href "/gilous/" --no-web-resources-cdn --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Déploiement sur GitHub Pages
         uses: actions/upload-pages-artifact@v3
