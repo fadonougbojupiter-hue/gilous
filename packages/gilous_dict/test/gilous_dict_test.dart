@@ -224,7 +224,6 @@ void main() {
 
     test('trouve les 5 meilleurs mots pour un tirage de reference (CHATSELAON)', () {
       // Lettres : C H A T S E L A O N
-      final letters = ['C', 'H', 'A', 'T', 'S', 'E', 'L', 'A', 'O', 'N'];
       // Note: le test utilise 10 lettres par erreur, le moteur passe 9 lettres
       // On teste avec 9 lettres valides
       final nineLetters = ['C', 'H', 'A', 'T', 'S', 'E', 'L', 'O', 'N'];
@@ -380,7 +379,7 @@ void main() {
 
     const letters = <String>['C', 'H', 'A', 'T', 'S', 'E', 'L', 'A', 'N'];
 
-    BestWord _pick(int level, int seed) => dict.pickBotWord(
+    BestWord pick(int level, int seed) => dict.pickBotWord(
           letters: letters,
           level: level,
           rng: Random(seed),
@@ -388,49 +387,49 @@ void main() {
           pointsPerLetter: 1,
         )!;
 
-    bool _valid(String word) =>
+    bool valid(String word) =>
         dict.containsNormalized(word) &&
         WordNormalizer.canFormWord(word, letters);
 
     test('niveau 1 choisit un mot de 3 a 4 lettres, valide et reproductible', () {
       for (var i = 0; i < 100; i++) {
-        final bw = _pick(1, i);
+        final bw = pick(1, i);
         expect(bw.normalizedWord.length, inInclusiveRange(3, 4));
-        expect(_valid(bw.normalizedWord), isTrue);
+        expect(valid(bw.normalizedWord), isTrue);
       }
-      final ref = List.generate(50, (_) => _pick(1, 42).normalizedWord);
+      final ref = List.generate(50, (_) => pick(1, 42).normalizedWord);
       expect(ref.every((w) => w == ref.first), isTrue);
     });
 
     test('niveau 2 choisit un mot de 4 a 5 lettres', () {
       for (var i = 0; i < 100; i++) {
-        final bw = _pick(2, i);
+        final bw = pick(2, i);
         expect(bw.normalizedWord.length, inInclusiveRange(4, 5));
-        expect(_valid(bw.normalizedWord), isTrue);
+        expect(valid(bw.normalizedWord), isTrue);
       }
     });
 
     test('niveau 3 choisit un mot de 5 a 6 lettres', () {
       for (var i = 0; i < 100; i++) {
-        final bw = _pick(3, i);
+        final bw = pick(3, i);
         expect(bw.normalizedWord.length, inInclusiveRange(5, 6));
-        expect(_valid(bw.normalizedWord), isTrue);
+        expect(valid(bw.normalizedWord), isTrue);
       }
     });
 
     test('niveau 4 choisit un mot de 7 a 8 lettres', () {
       for (var i = 0; i < 100; i++) {
-        final bw = _pick(4, i);
+        final bw = pick(4, i);
         expect(bw.normalizedWord.length, inInclusiveRange(7, 8));
-        expect(_valid(bw.normalizedWord), isTrue);
+        expect(valid(bw.normalizedWord), isTrue);
       }
     });
 
     test('niveau 5 choisit le mot le plus long disponible', () {
       for (var i = 0; i < 100; i++) {
-        final bw = _pick(5, i);
+        final bw = pick(5, i);
         expect(bw.normalizedWord.length, 9);
-        expect(_valid(bw.normalizedWord), isTrue);
+        expect(valid(bw.normalizedWord), isTrue);
         expect(bw.points, 18);
       }
     });
@@ -481,7 +480,7 @@ void main() {
     });
 
     test('meme graine produit le meme mot sur 50 tirages', () {
-      final mots = List.generate(50, (_) => _pick(3, 7).normalizedWord);
+      final mots = List.generate(50, (_) => pick(3, 7).normalizedWord);
       expect(mots.every((w) => w == mots.first), isTrue);
     });
 
@@ -491,7 +490,7 @@ void main() {
       for (final level in <int>[1, 2, 3, 4, 5]) {
         var total = 0;
         for (var i = 0; i < iterations; i++) {
-          total += _pick(level, i).points;
+          total += pick(level, i).points;
         }
         averages[level] = total / iterations;
       }

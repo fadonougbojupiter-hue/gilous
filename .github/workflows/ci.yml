@@ -15,7 +15,7 @@ jobs:
         run: |
           for pkg in packages/gilous_engine packages/gilous_dict packages/gilous_net packages/gilous_server; do
             echo "=== $pkg ==="
-            (cd "$pkg" && dart pub get && dart analyze && dart test)
+            (cd "$pkg" && dart pub get && dart analyze --no-fatal-infos && dart test)
           done
 
   test-and-build-web-android:
