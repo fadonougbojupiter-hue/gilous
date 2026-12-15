@@ -183,4 +183,26 @@ class AuthService {
     }
     return 'Opération refusée : $message';
   }
+
+  Future<AuthResult> resetPassword(String email) async {
+    final c = client;
+    if (c == null) return const AuthResult(ok: false, message: 'Service de compte indisponible');
+    try {
+      await c.auth.resetPasswordForEmail(
+        email,
+        redirectTo: '/auth/callback',
+      );
+      return AuthResult(
+        ok: true,
+        message: 'Un lien de réinitialisation a été envoyé. Vérifiez votre boîte e-mail.',
+      );
+    } on AuthException catch (e) {
+      return AuthResult(ok: false, message: _mapError(e.message));
+    } catch (_) {
+      return const AuthResult(
+        ok: false,
+        message: 'Erreur réseau. Réessayez plus tard.',
+      );
+    }
+  }
 }
