@@ -195,7 +195,7 @@ void main() {
       expect(payload['best_word'], 'MAISON');
       expect(payload['has_penalty'], isTrue);
       expect(payload['penalties'], 2);
-      expect(payload['bot_level'], 0);
+      expect(payload['bot_level'], isNull); // hors bot : null, pas 1
       expect(payload['is_against_human'], isFalse);
       expect(payload['win_streak'], 2);
       // Aucun XP/PR/niveau fourni par le client : le serveur recalcule.
@@ -245,6 +245,34 @@ void main() {
       expect(bot['bot_level'], 1);
     });
 
+    test('bot niveau 3 : bot_level reel transmis (pas 1 en dur)', () {
+      final payload = SyncEventFactory.payloadFor(
+        makeSnapshot(
+          players: const <Player>[
+            Player(id: 'p1', pseudo: 'Alice'),
+            Player(id: 'b1', pseudo: 'Bot (niveau 3)'),
+          ],
+          totalScores: const <String, int>{'p1': 30, 'b1': 12},
+        ),
+        'p1',
+        pseudo: 'Alice',
+        winStreak: 1,
+      );
+      expect(payload['mode'], 'bot');
+      expect(payload['bot_level'], 3);
+    });
+
+    test('wifi et bluetooth : bot_level null', () {
+      for (final mode in [MatchMode.wifiLocal, MatchMode.bluetooth]) {
+        final payload = SyncEventFactory.payloadFor(
+          makeSnapshot(mode: mode),
+          'p1',
+          pseudo: 'Alice',
+          winStreak: 0,
+        );
+        expect(payload['bot_level'], isNull);
+      }
+    });
     test('newClientId genere des UUID v4 uniques', () {
       final a = newClientId();
       final b = newClientId();

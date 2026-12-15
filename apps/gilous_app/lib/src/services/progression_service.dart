@@ -86,7 +86,7 @@ class ProgressionService {
     final matchResult = MatchResult(
       matchType: _matchType(snapshot.mode),
       isVictory: isVictory,
-      botLevel: _botLevel(snapshot.mode),
+      botLevel: _botLevel(snapshot),
       roundsPlayed: roundsCount,
       maxWordLength: maxWordLength,
       hasPenalty: hasPenalty,
@@ -204,7 +204,7 @@ class ProgressionService {
     final matchResult = MatchResult(
       matchType: _matchType(snapshot.mode),
       isVictory: snapshot.winnerId == playerId,
-      botLevel: _botLevel(snapshot.mode),
+      botLevel: _botLevel(snapshot),
       roundsPlayed: snapshot.completedRounds.length,
       maxWordLength: _maxWordLength(snapshot, playerId),
       hasPenalty: _hasPenalty(snapshot, playerId),
@@ -280,7 +280,10 @@ class ProgressionService {
     }
   }
 
-  int _botLevel(MatchMode mode) => 1;
+  /// Niveau reel du bot d'apres le snapshot (pseudo 'Bot (niveau N)') ;
+  /// 0 hors mode bot (aucun bonus bot ni PR dans XpFormula/RankManager).
+  int _botLevel(MatchSnapshot snapshot) =>
+      SyncEventFactory.botLevelOf(snapshot) ?? 0;
 
   bool _isAgainstHuman(MatchMode mode) =>
       mode != MatchMode.localPassAndPlay &&

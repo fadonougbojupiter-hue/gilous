@@ -81,6 +81,22 @@ class SyncEventFactory {
     }
   }
 
+  /// Niveau reel du bot (1-5) encode dans le pseudo du joueur bot
+  /// ('Bot (niveau N)', cree dans app_state.startLocalMatch a partir du
+  /// niveau selectionne dans setup_match_screen). Retourne null hors mode
+  /// bot. L'ancien format 'Bot (N)' est accepte pour les snapshots legacy.
+  static int? botLevelOf(MatchSnapshot snapshot) {
+    for (final player in snapshot.players) {
+      if (!player.pseudo.startsWith('Bot (')) continue;
+      final m = RegExp(r'niveau (\d+)').firstMatch(player.pseudo) ??
+          RegExp(r'Bot \((\d+)\)').firstMatch(player.pseudo);
+      final level = int.tryParse(m?.group(1) ?? '');
+      if (level != null) return level.clamp(1, 5);
+      return 1;
+    }
+    return null;
+  }
+
   /// Faits extraits d'un snapshot pour [playerId]. [winStreak] est la série
   /// de victoires APRÈS ce match (même valeur que celle utilisée en local).
   static Map<String, dynamic> payloadFor(
@@ -88,6 +104,7 @@ class SyncEventFactory {
     String playerId, {
     required String pseudo,
     required int winStreak,
+    int? botLevel,
     String? idClient,
   }) {
     var maxWordLength = 0;
@@ -126,7 +143,7 @@ class SyncEventFactory {
       'best_word': bestWord,
       'has_penalty': penalties > 0,
       'penalties': penalties,
-      'bot_level': mode == 'bot' ? 1 : 0,
+      'bot_level': mode == 'bot' ? (botLevel ?? botLevelOf(snapshot) ?? 1) : null,
       'is_against_human': mode == 'internet',
       'win_streak': winStreak,
       'is_tiebreak_victory':
@@ -140,12 +157,14 @@ class SyncEventFactory {
     String playerId, {
     required String pseudo,
     required int winStreak,
+    int? botLevel,
   }) {
     final payload = payloadFor(
       snapshot,
       playerId,
       pseudo: pseudo,
       winStreak: winStreak,
+      botLevel: botLevel,
     );
     return SyncEvent(
       idClient: payload['id_client'] as String,
