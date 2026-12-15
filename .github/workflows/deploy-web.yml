@@ -1,8 +1,10 @@
-name: Build and Deploy Web to GitHub Pages
+Remplace entièrement le contenu du fichier `.github/workflows/deploy-web.yml` par ce YAML exact, sans rien ajouter ni commenter :
+
+name: Deploy Web
 
 on:
   push:
-    branches: [ master ]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -11,47 +13,49 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: apps/gilous_app
+
+      - name: Build web
+        run: |
+          flutter build web --release \
+            --base-href "/gilous/" \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+        working-directory: apps/gilous_app
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/gilous_app/build/web
+
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout du code
-        uses: actions/checkout@v4
+      - name: Wait for artifact propagation
+        run: sleep 15
 
-      - name: Installation de Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.1'
-          channel: stable
-
-      - name: Installation des dépendances Dart/Flutter
-        working-directory: ./apps/gilous_app
-        run: |
-          flutter pub get
-
-      - name: Lancement des tests
-        run: |
-          cd packages/gilous_dict && dart test
-          cd ../gilous_engine && dart test
-          cd ../gilous_server && dart test
-          cd ../gilous_net && dart test
-
-      - name: Construction Web pour GitHub Pages
-        working-directory: ./apps/gilous_app
-        run: |
-          flutter build web --release --base-href "/gilous/" --no-web-resources-cdn --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
-
-      - name: Déploiement sur GitHub Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./apps/gilous_app/build/web
-
-      - name: Déploiement sur Pages
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+Ensuite, fais un commit et un push sur origin/master.
