@@ -12,6 +12,9 @@ class CollectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
+    final role = ref.watch(accountRoleProvider).valueOrNull;
+    final testerUnlocks = ref.watch(testerUnlocksProvider);
+    final isTester = role != null && role.canUseTesterUnlocks;
     return Scaffold(
       appBar: AppBar(title: const Text('Collection')),
       body: ResponsiveBody(
@@ -41,7 +44,17 @@ class CollectionScreen extends ConsumerWidget {
                 theme: theme,
                 unlocked:
                     theme.unlocked ||
-                    profile.unlockedThemeIds.contains(theme.id),
+                    profile.unlockedThemeIds.contains(theme.id) ||
+                    testerUnlocks.contains('theme:${theme.id}'),
+                virtualOnly:
+                    !theme.unlocked &&
+                    !profile.unlockedThemeIds.contains(theme.id) &&
+                    testerUnlocks.contains('theme:${theme.id}'),
+                onTap: isTester
+                    ? () => ref
+                          .read(testerUnlocksProvider.notifier)
+                          .toggle('theme', '${theme.id}')
+                    : null,
               ),
           ],
         ),
@@ -51,60 +64,75 @@ class CollectionScreen extends ConsumerWidget {
 }
 
 class _ThemeCard extends StatelessWidget {
-  const _ThemeCard({required this.theme, required this.unlocked});
+  const _ThemeCard({
+    required this.theme,
+    required this.unlocked,
+    this.virtualOnly = false,
+    this.onTap,
+  });
 
   final progress.ThemeConfig theme;
   final bool unlocked;
+  final bool virtualOnly;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: GilousColors.royalGradient,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: unlocked
-              ? GilousColors.gold.withValues(alpha: 0.5)
-              : Colors.white.withValues(alpha: 0.08),
-          width: unlocked ? 2 : 1,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: GilousColors.royalGradient,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: unlocked
+                ? GilousColors.gold.withValues(alpha: 0.5)
+                : Colors.white.withValues(alpha: 0.08),
+            width: unlocked ? 2 : 1,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            unlocked ? Icons.check_circle_rounded : Icons.lock_outline,
-            color: unlocked ? GilousColors.goldLight : GilousColors.textMuted,
-            size: 28,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  theme.name,
-                  style: const TextStyle(
-                    color: GilousColors.textLight,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  unlocked ? 'Débloqué' : theme.condition,
-                  style: TextStyle(
-                    color: unlocked
-                        ? GilousColors.goldLight
-                        : GilousColors.textMuted,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
+        child: Row(
+          children: [
+            Icon(
+              unlocked ? Icons.check_circle_rounded : Icons.lock_outline,
+              color: unlocked ? GilousColors.goldLight : GilousColors.textMuted,
+              size: 28,
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    theme.name,
+                    style: const TextStyle(
+                      color: GilousColors.textLight,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    unlocked
+                        ? (virtualOnly
+                              ? 'Débloqué (virtuel, test)'
+                              : 'Débloqué')
+                        : theme.condition,
+                    style: TextStyle(
+                      color: unlocked
+                          ? GilousColors.goldLight
+                          : GilousColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

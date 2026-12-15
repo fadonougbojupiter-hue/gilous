@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/account_service.dart';
 import '../services/sync_service.dart';
 import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
 import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
+import 'tester_mode_screen.dart';
 
 /// Écran Compte (thème Fantasy Royal) : création de compte, connexion,
 /// mode invité par défaut, profil connecté, statut de synchro, déconnexion.
@@ -95,7 +97,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         ok
             ? 'Progression rattachée au compte.'
             : 'Rattachement impossible pour l’instant (hors ligne ?). '
-                'Vos parties restent en attente sur cet appareil.',
+                  'Vos parties restent en attente sur cet appareil.',
       );
     });
   }
@@ -111,13 +113,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       return;
     }
     await _run(() async {
-      final result = await ref.read(authServiceProvider).signUp(
-            email: email,
-            password: password,
-            pseudo: pseudo,
-          );
+      final result = await ref
+          .read(authServiceProvider)
+          .signUp(email: email, password: password, pseudo: pseudo);
       _showMessage(result.message);
       if (result.ok) {
+        ref.invalidate(accountRoleProvider);
         await ref.read(syncServiceProvider).syncNow();
         await _proposeLinkGuestProgress();
       }
@@ -132,12 +133,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       return;
     }
     await _run(() async {
-      final result = await ref.read(authServiceProvider).signIn(
-            email: email,
-            password: password,
-          );
+      final result = await ref
+          .read(authServiceProvider)
+          .signIn(email: email, password: password);
       _showMessage(result.message);
       if (result.ok) {
+        ref.invalidate(accountRoleProvider);
         await ref.read(syncServiceProvider).syncNow();
         await _proposeLinkGuestProgress();
       }
@@ -161,6 +162,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         ],
       ),
     );
+  }
+
+  void _openTesterMode() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const TesterModeScreen()));
   }
 
   Future<void> _confirmDeleteAccount() async {
@@ -196,6 +203,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final auth = ref.watch(authServiceProvider);
     final profile = ref.watch(profileProvider);
     final sync = ref.watch(syncServiceProvider);
+    final role = ref.watch(accountRoleProvider).valueOrNull;
     return Scaffold(
       appBar: AppBar(title: const Text('Compte')),
       body: ResponsiveBody(
@@ -219,8 +227,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   email: auth.currentEmail ?? '',
                   profile: profile,
                   busy: _busy,
+                  onTesterMode: role == AccountRole.tester
+                      ? _openTesterMode
+                      : null,
                   onSignOut: () => _run(() async {
                     await auth.signOut();
+                    ref.invalidate(accountRoleProvider);
                     await sync.refreshPendingCount();
                     _showMessage('Déconnecté. Mode invité réactivé.');
                   }),
@@ -246,14 +258,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     onPressed: _busy
                         ? null
                         : () => _showMessage(
-                              'Connectez-vous ou créez un compte ci-dessus, '
-                              'puis confirmez le rattachement de votre '
-                              'progression.',
-                            ),
+                            'Connectez-vous ou créez un compte ci-dessus, '
+                            'puis confirmez le rattachement de votre '
+                            'progression.',
+                          ),
                     icon: const Icon(Icons.link_rounded),
-                    label: const Text(
-                      'Rattacher ma progression à un compte',
-                    ),
+                    label: const Text('Rattacher ma progression à un compte'),
                   ),
                 ],
               ],
@@ -295,10 +305,10 @@ class _SyncStatusPanel extends StatelessWidget {
               state.status == SyncStatus.synced
                   ? Icons.cloud_done_rounded
                   : state.status == SyncStatus.error
-                      ? Icons.cloud_off_rounded
-                      : state.status == SyncStatus.syncing
-                          ? Icons.cloud_upload_rounded
-                          : Icons.cloud_queue_rounded,
+                  ? Icons.cloud_off_rounded
+                  : state.status == SyncStatus.syncing
+                  ? Icons.cloud_upload_rounded
+                  : Icons.cloud_queue_rounded,
               color: GilousColors.goldLight,
             ),
             const SizedBox(width: 12),
@@ -432,6 +442,7 @@ class _ConnectedPanel extends StatelessWidget {
     required this.onSignOut,
     required this.onDeleteAccount,
     required this.onLinkGuest,
+    this.onTesterMode,
   });
 
   final String email;
@@ -440,6 +451,7 @@ class _ConnectedPanel extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onDeleteAccount;
   final VoidCallback onLinkGuest;
+  final VoidCallback? onTesterMode;
 
   @override
   Widget build(BuildContext context) {
@@ -449,7 +461,10 @@ class _ConnectedPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              GilousAvatarCircle(avatar: avatarById(profile.avatarId), size: 56),
+              GilousAvatarCircle(
+                avatar: avatarById(profile.avatarId),
+                size: 56,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -457,9 +472,7 @@ class _ConnectedPanel extends StatelessWidget {
                   children: [
                     Text(
                       profile.pseudo,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
+                      style: Theme.of(context).textTheme.titleLarge
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     Text(
@@ -499,6 +512,15 @@ class _ConnectedPanel extends StatelessWidget {
             label: const Text('Rattacher ma progression à ce compte'),
           ),
           const SizedBox(height: 8),
+          if (onTesterMode != null) ...<Widget>[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('btn_open_tester_mode'),
+              onPressed: busy ? null : onTesterMode,
+              icon: const Icon(Icons.science_rounded),
+              label: const Text('Mode test'),
+            ),
+          ],
           OutlinedButton.icon(
             key: const Key('btn_signout'),
             onPressed: busy ? null : onSignOut,

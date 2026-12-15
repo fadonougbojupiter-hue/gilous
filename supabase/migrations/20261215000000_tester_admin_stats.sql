@@ -22,7 +22,11 @@ security definer
 set search_path = public
 as $$
 begin
-  if current_user in ('authenticated', 'anon') then
+  -- auth.uid() (JWT) et non current_user : dans une fonction SECURITY
+  -- DEFINER, current_user vaut le proprietaire (postgres), jamais le client.
+  -- auth.uid() est non-null pour un appel client authentifie, null en
+  -- SQL Editor / service_role (attribution serveur du role).
+  if auth.uid() is not null then
     if new.role is distinct from old.role then
       raise exception 'role modifiable uniquement côté serveur (admin)'
         using errcode = '42501';
@@ -36,6 +40,29 @@ drop trigger if exists profiles_guard_role on public.profiles;
 create trigger profiles_guard_role
   before update on public.profiles
   for each row execute function public.guard_profile_role();
+
+-- Meme garde a l'insertion : via l'API, un client ne peut creer sa ligne
+-- profiles qu'avec role = 'player' (handle_new_user / apply_match_event
+-- passent aussi par 'player' ; l'attribution tester/admin reste serveur).
+create or replace function public.guard_profile_role_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and new.role is distinct from 'player' then
+    raise exception 'role modifiable uniquement côté serveur (admin)'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_guard_role_insert on public.profiles;
+create trigger profiles_guard_role_insert
+  before insert on public.profiles
+  for each row execute function public.guard_profile_role_insert();
 
 -- ====================================================================
 -- 2. PROGRESS_EVENTS : is_test
@@ -79,8 +106,20 @@ alter table public.tester_unlocks enable row level security;
 drop policy if exists tester_unlocks_own on public.tester_unlocks;
 create policy tester_unlocks_own on public.tester_unlocks
   for all to authenticated
-  using (auth.uid() = account_id)
-  with check (auth.uid() = account_id);
+  using (
+    auth.uid() = account_id
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in ('tester', 'admin')
+    )
+  )
+  with check (
+    auth.uid() = account_id
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in ('tester', 'admin')
+    )
+  );
 
 revoke all on public.tester_unlocks from anon, public;
 grant select, insert, update, delete on public.tester_unlocks to authenticated;
@@ -100,8 +139,20 @@ alter table public.tester_simulations enable row level security;
 drop policy if exists tester_simulations_own on public.tester_simulations;
 create policy tester_simulations_own on public.tester_simulations
   for all to authenticated
-  using (auth.uid() = account_id)
-  with check (auth.uid() = account_id);
+  using (
+    auth.uid() = account_id
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in ('tester', 'admin')
+    )
+  )
+  with check (
+    auth.uid() = account_id
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in ('tester', 'admin')
+    )
+  );
 
 revoke all on public.tester_simulations from anon, public;
 grant select, insert on public.tester_simulations to authenticated;

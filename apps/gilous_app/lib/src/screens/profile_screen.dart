@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gilous_progress/gilous_progress.dart' as progress;
@@ -37,6 +39,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileProvider);
+    final role = ref.watch(accountRoleProvider).valueOrNull;
+    final testerUnlocks = ref.watch(testerUnlocksProvider);
+    final isTester = role != null && role.canUseTesterUnlocks;
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
       body: ResponsiveBody(
@@ -70,7 +75,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     final av = gilousAvatars[index];
                     final selected = av.id == _selectedAvatarId;
                     return InkWell(
-                      onTap: () => setState(() => _selectedAvatarId = av.id),
+                      onTap: () {
+                        setState(() => _selectedAvatarId = av.id);
+                        if (isTester) {
+                          unawaited(
+                            ref
+                                .read(testerUnlocksProvider.notifier)
+                                .toggle('avatar', '${av.id}'),
+                          );
+                        }
+                      },
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
                         decoration: BoxDecoration(
@@ -95,6 +109,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               style: const TextStyle(fontSize: 11),
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (isTester &&
+                                testerUnlocks.contains('avatar:${av.id}') &&
+                                !profile.unlockedAvatarIds.contains(av.id))
+                              const Text(
+                                'virtuel',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: GilousColors.goldLight,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -102,6 +126,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   },
                 ),
               ),
+              if (isTester)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Mode test : toucher un avatar active/désactive '
+                    'son déblocage virtuel (tester_unlocks).',
+                    style: TextStyle(
+                      color: GilousColors.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: () {

@@ -8,6 +8,7 @@ import 'package:gilous_dict/gilous_dict.dart';
 import 'package:gilous_engine/gilous_engine.dart';
 import 'package:gilous_progress/gilous_progress.dart';
 
+import '../services/account_service.dart';
 import '../services/auth_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/sync_service.dart';
@@ -27,6 +28,72 @@ final localStorageProvider = Provider<LocalStorageService>((ref) {
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService.instance;
 });
+
+final accountServiceProvider = Provider<AccountService>((ref) {
+  return AccountService(ref.read(authServiceProvider));
+});
+
+/// Rôle du compte connecté (`profiles.role`), lu côté serveur.
+/// `unknown` si invité, hors ligne ou service indisponible.
+final accountRoleProvider = FutureProvider<AccountRole>((ref) async {
+  return ref.read(accountServiceProvider).fetchRole();
+});
+
+/// Catalogue réel (thèmes + avatars) pour les déblocages virtuels testeur.
+List<TesterUnlock> catalogUnlocks() => [
+  for (final t in ProgressionConfig.themes)
+    TesterUnlock(kind: 'theme', itemId: '${t.id}'),
+  for (final a in gilousAvatars)
+    TesterUnlock(kind: 'avatar', itemId: '${a.id}'),
+];
+
+/// Déblocages virtuels testeur (`tester_unlocks`) : clés `kind:itemId`.
+/// N'écrit jamais dans les déblocages réels locaux/serveur.
+class TesterUnlocksNotifier extends StateNotifier<Set<String>> {
+  TesterUnlocksNotifier(this._service) : super(const <String>{});
+
+  final AccountService _service;
+
+  Future<void> load() async {
+    state = await _service.fetchTesterUnlocks();
+  }
+
+  Future<bool> toggle(String kind, String itemId) async {
+    final key = TesterUnlock(kind: kind, itemId: itemId).key;
+    final unlocked = !state.contains(key);
+    final ok = await _service.setTesterUnlock(kind, itemId, unlocked);
+    if (!ok) return false;
+    if (unlocked) {
+      state = {...state, key};
+    } else {
+      state = {...state}..remove(key);
+    }
+    return true;
+  }
+
+  Future<void> grantAllCatalog() async {
+    for (final item in catalogUnlocks()) {
+      if (state.contains(item.key)) continue;
+      final ok = await _service.setTesterUnlock(item.kind, item.itemId, true);
+      if (ok) state = {...state, item.key};
+    }
+  }
+
+  Future<void> revokeAllCatalog() async {
+    for (final item in catalogUnlocks()) {
+      if (!state.contains(item.key)) continue;
+      final ok = await _service.setTesterUnlock(item.kind, item.itemId, false);
+      if (ok) state = {...state}..remove(item.key);
+    }
+  }
+
+  void clear() => state = const <String>{};
+}
+
+final testerUnlocksProvider =
+    StateNotifierProvider<TesterUnlocksNotifier, Set<String>>((ref) {
+      return TesterUnlocksNotifier(ref.read(accountServiceProvider));
+    });
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final auth = ref.read(authServiceProvider);
@@ -341,7 +408,13 @@ final challengeProgressProvider = FutureProvider<List<ChallengeProgress>>((
 });
 
 FrenchDictionary _buildAndWarmDictionary(
-  ({Uint8List dictBytes, Uint8List tiebreakBytes, Uint8List displayBytes, Uint8List definitionsBytes}) raw,
+  ({
+    Uint8List dictBytes,
+    Uint8List tiebreakBytes,
+    Uint8List displayBytes,
+    Uint8List definitionsBytes,
+  })
+  raw,
 ) {
   final dict = FrenchDictionary.fromGzipBytes(
     raw.dictBytes,
