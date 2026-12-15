@@ -1,5 +1,3 @@
-Remplace entièrement le contenu du fichier `.github/workflows/deploy-web.yml` par ce YAML exact, sans rien ajouter ni commenter :
-
 name: Deploy Web
 
 on:
@@ -57,5 +55,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-Ensuite, fais un commit et un push sur origin/master.
