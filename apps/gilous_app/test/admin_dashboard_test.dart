@@ -179,6 +179,11 @@ void main() {
         find.byKey(const Key('txt_admin_matches_total')),
       );
       expect(matches.data, '21');
+      // Limites explicites : hors ligne non compté avant première
+      // connexion, installations ≠ comptes ≠ joueurs actifs.
+      expect(find.byKey(const Key('txt_admin_limits')), findsOneWidget);
+      expect(find.textContaining('première connexion'), findsOneWidget);
+      expect(find.textContaining('≠'), findsWidgets);
     });
 
     testWidgets('admin : changement de periode recharge les stats', (

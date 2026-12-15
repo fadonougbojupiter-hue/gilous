@@ -284,10 +284,32 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Agrégats uniquement : aucune donnée personnelle n\'est '
-          'exposée. Les parties de test (is_test = true) sont exclues.',
-          style: TextStyle(color: GilousColors.textMuted, fontSize: 12),
+        GilousPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const GilousSectionTitle(
+                icon: Icons.info_outline_rounded,
+                title: 'Limites de lecture',
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Un appareil 100 % hors ligne n\'est compté qu\'à sa '
+                'première connexion : les installations sont enregistrées '
+                'au démarrage, avec réseau. Installations ≠ comptes ≠ '
+                'joueurs actifs : une installation peut exister sans '
+                'compte, et un compte peut rester inactif sur la période.',
+                key: Key('txt_admin_limits'),
+                style: TextStyle(color: GilousColors.textMuted, fontSize: 12),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Agrégats uniquement : aucune donnée personnelle n\'est '
+                'exposée. Les parties de test (is_test = true) sont exclues.',
+                style: TextStyle(color: GilousColors.textMuted, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ],
     );

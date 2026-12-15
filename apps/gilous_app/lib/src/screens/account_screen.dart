@@ -120,6 +120,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _showMessage(result.message);
       if (result.ok) {
         ref.invalidate(accountRoleProvider);
+        unawaited(ref.read(accountServiceProvider).touchLastActive());
         await ref.read(syncServiceProvider).syncNow();
         await _proposeLinkGuestProgress();
       }
@@ -140,6 +141,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       _showMessage(result.message);
       if (result.ok) {
         ref.invalidate(accountRoleProvider);
+        unawaited(ref.read(accountServiceProvider).touchLastActive());
         await ref.read(syncServiceProvider).syncNow();
         await _proposeLinkGuestProgress();
       }
