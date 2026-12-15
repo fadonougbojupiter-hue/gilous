@@ -316,9 +316,9 @@ begin
       count(*) filter (where created_at >= now() - interval '7 days') as week,
       count(*) filter (where created_at >= now() - interval '30 days') as month,
       count(*) filter (where (payload_json ->> 'mode') = 'local') as mode_local,
-      count(*) filter (where (payload_json ->> 'mode') in ('online', 'internet')) as mode_online,
+      count(*) filter (where (payload_json ->> 'mode') in ('online', 'internet')) as mode_internet,
       count(*) filter (where (payload_json ->> 'mode') = 'wifi') as mode_wifi,
-      count(*) filter (where (payload_json ->> 'mode') in ('bluetooth', 'ble')) as mode_bluetooth,
+      count(*) filter (where (payload_json ->> 'mode') in ('bluetooth', 'ble')) as mode_ble,
       count(*) filter (where (payload_json ->> 'mode') = 'bot') as mode_bot
     from public.progress_events
     where is_test = false
@@ -358,9 +358,9 @@ begin
       'month', m.month,
       'by_mode', jsonb_build_object(
         'local', m.mode_local,
-        'online', m.mode_online,
+        'internet', m.mode_internet,
         'wifi', m.mode_wifi,
-        'bluetooth', m.mode_bluetooth,
+        'ble', m.mode_ble,
         'bot', m.mode_bot
       )
     )
