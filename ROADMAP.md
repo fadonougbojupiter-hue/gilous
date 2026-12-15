@@ -205,3 +205,10 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - Migrations SQL versionnées dans `supabase/migrations/` (tables `profiles`, `progress_events`, `unlocks`, RLS, RPC `apply_match_event`/`delete_my_account`) : à appliquer par le propriétaire dans le dashboard Supabase (SQL Editor) ou via Supabase CLI — aucun accès SQL distant depuis ce poste, tests d'intégration réels (RLS croisée, anon refusé, inscription app/Web) en attente de cette application.
 - Projet Supabase Free : pause après 7 jours d'inactivité (réveil manuel), pas de SMTP gratuit → récupération de mot de passe par e-mail indisponible pour l'instant.
 - Secrets GitHub Pages à créer par le propriétaire : `SUPABASE_URL` et `SUPABASE_ANON_KEY` (clé publique uniquement) pour injecter les `--dart-define` dans le build Web.
+
+## Ajouts comptes A à Z : testeur, admin, mot de passe oublié (2026-12-15)
+- [x] Volet A — Rôle testeur : accès virtuel (`tester_unlocks`), panneau Mode test (simulations `is_test = true`), reset 2 étapes, garde `role` effective (`auth.uid()`, insertion + update). Commit `6a24ee4`.
+- [x] Volet B — Dashboard admin : écran Fantasy Royal (cartes, filtres 1j/7j/30j/90j, barres simples sans dépendance), RPC agrégats `admin_dashboard_stats`, `register_installation` (invités inclus), `update_last_active()` au démarrage. Commit `fa82137`.
+- [x] Volet C — Mot de passe oublié : lien sur l'écran Compte, envoi générique, écran nouveau mot de passe avec confirmation, lien expiré géré, repli Web documenté (pas de deep-link APK). Commit `2b99234`.
+- Tests : `flutter test` 75 verts (dont `account_roles_test`, `admin_dashboard_test`, `password_reset_test`), `dart test` packages verts, `flutter analyze` 0 erreur (infos `deprecated_member_use` préexistantes uniquement).
+- Reste au propriétaire : appliquer `supabase/migrations/20261215000000_tester_admin_stats.sql` (SQL Editor ou `supabase db push`), allowlister la redirection GitHub Pages dans Supabase, configurer SMTP Brevo Free, attribuer les rôles `tester`/`admin` en SQL, valider le flux e-mail réel. Deep-link APK natif différé (plugin type `app_links` à ajouter ultérieurement si souhaité).

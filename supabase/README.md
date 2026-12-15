@@ -6,7 +6,7 @@
 2. Dashboard Supabase du projet → SQL Editor → coller `migrations/20261215000000_tester_admin_stats.sql` → Run.
    (Alternative : Supabase CLI `supabase db push`.)
 3. Authentication → Providers → Email : activé. Pour un développement fluide, désactiver « Confirm email » (sinon l'inscription exige la confirmation du mail avant la première session).
-4. Configurer SMTP gratuit (voir section SMTP ci-dessous). Sans configuration, la récupération de mot de passe par e-mail est indisponible dans l'app (message explicite).
+4. Configurer SMTP gratuit (voir section SMTP ci-dessous). Le flux « Mot de passe oublié » est en place dans l'app ; sans SMTP personnalisé, c'est le mailer intégré Supabase qui envoie les liens (limité, parfois lent ou bloqué selon les quotas Free).
 
 ## Clés
 - Côté client (app/Web) : uniquement la clé publique (`sb_publishable_...`) via `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
@@ -16,7 +16,7 @@
 Les rôles `player`, `tester`, `admin` sont stockés dans la colonne `profiles.role`.
 - Le rôle est attribué **uniquement côté serveur** (dashboard Supabase ou RPC admin).
 - Requêtes SQL manuelles (voir ci-dessous).
-- Un joueur normal ne peut jamais modifier son rôle via le client (trigger `profiles_guard_role`).
+- Un joueur normal ne peut jamais modifier son rôle via le client (triggers `profiles_guard_role` et `profiles_guard_role_insert`, basés sur `auth.uid()`). Les tables `tester_unlocks` et `tester_simulations` sont en outre restreintes aux rôles `tester`/`admin` par RLS.
 
 ### Attribution manuelle des rôles (SQL)
 ```sql
@@ -39,3 +39,14 @@ Le trigger `profiles_guard_role` lève une erreur si une tentative de modificati
 - Mise en pause après 7 jours d'inactivité : réveiller le projet depuis le dashboard.
 - RLS active partout : chaque utilisateur ne lit/écrit que ses lignes ; `anon` n'a aucun accès direct en écriture ; les stats ne changent que via le RPC `apply_match_event` (SECURITY DEFINER, idempotent sur `id_client`).
 - Aucune donnée personnelle (e-mails, pseudos) dans les agrégats admin.
+
+## Dashboard admin (agrégats)
+- RPC `admin_dashboard_stats(p_period)` : réservée au rôle `admin` (vérifié côté serveur), périodes `1d`/`7d`/`30d`/`90d`, agrégats uniquement (comptes, activité via `last_active_at`, installations par plateforme, parties par mode réel de l'app : `local`, `bot`, `wifi`, `ble`, `internet`). Les parties de test (`is_test = true`) sont exclues. Aucune donnée personnelle (e-mail, pseudo) n'est exposée.
+- RPC `register_installation(p_install_id, p_platform, p_app_version)` : ouverte à `anon` et `authenticated` pour compter aussi les installations sans compte ; plateforme validée côté serveur (`unknown` si invalide).
+- RPC `update_last_active()` : appelée par l'app au démarrage si une session est active.
+
+## Mot de passe oublié (repli Web)
+- L'app appelle `resetPasswordForEmail` avec `redirectTo` absolu : `https://fadonougbojupiter-hue.github.io/gilous/auth/callback`.
+- À faire par le propriétaire : Authentication → URL Configuration → Redirect URLs : ajouter exactement cette URL (sinon Supabase refuse la redirection).
+- Repli Web documenté : l'app n'embarque aucun plugin deep-link ; le lien reçu par e-mail s'ouvre dans le navigateur sur la version Web (GitHub Pages), où l'écran « Nouveau mot de passe » s'affiche automatiquement. Sur APK, définir le mot de passe sur le Web puis se connecter dans l'app avec le nouveau mot de passe.
+- Messages génériques côté app : la réponse ne révèle jamais si l'e-mail existe. La définition du nouveau mot de passe ne supprime ni ne modifie le compte, l'XP, le niveau, les thèmes, les trophées ou les statistiques.
