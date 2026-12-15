@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme/gilous_theme.dart';
 import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
+import 'admin_dashboard_screen.dart';
 import 'tester_mode_screen.dart';
 
 /// Écran Compte (thème Fantasy Royal) : création de compte, connexion,
@@ -170,6 +171,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     ).push(MaterialPageRoute<void>(builder: (_) => const TesterModeScreen()));
   }
 
+  void _openAdminDashboard() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AdminDashboardScreen()),
+    );
+  }
+
   Future<void> _confirmDeleteAccount() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -229,6 +236,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   busy: _busy,
                   onTesterMode: role == AccountRole.tester
                       ? _openTesterMode
+                      : null,
+                  onAdminDashboard: role == AccountRole.admin
+                      ? _openAdminDashboard
                       : null,
                   onSignOut: () => _run(() async {
                     await auth.signOut();
@@ -443,6 +453,7 @@ class _ConnectedPanel extends StatelessWidget {
     required this.onDeleteAccount,
     required this.onLinkGuest,
     this.onTesterMode,
+    this.onAdminDashboard,
   });
 
   final String email;
@@ -452,6 +463,7 @@ class _ConnectedPanel extends StatelessWidget {
   final VoidCallback onDeleteAccount;
   final VoidCallback onLinkGuest;
   final VoidCallback? onTesterMode;
+  final VoidCallback? onAdminDashboard;
 
   @override
   Widget build(BuildContext context) {
@@ -519,6 +531,15 @@ class _ConnectedPanel extends StatelessWidget {
               onPressed: busy ? null : onTesterMode,
               icon: const Icon(Icons.science_rounded),
               label: const Text('Mode test'),
+            ),
+          ],
+          if (onAdminDashboard != null) ...<Widget>[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('btn_open_admin_dashboard'),
+              onPressed: busy ? null : onAdminDashboard,
+              icon: const Icon(Icons.dashboard_rounded),
+              label: const Text('Dashboard admin'),
             ),
           ],
           OutlinedButton.icon(

@@ -171,6 +171,12 @@ security definer
 set search_path = public
 as $$
 begin
+  if p_install_id is null then
+    raise exception 'install_id requis' using errcode = '22023';
+  end if;
+  if p_platform is null or p_platform not in ('android','web','ios','macos','windows','unknown') then
+    p_platform := 'unknown';
+  end if;
   insert into public.installations (install_id, platform, app_version, first_seen, last_seen)
   values (p_install_id, p_platform, p_app_version, now(), now())
   on conflict (install_id) do update set
@@ -180,8 +186,8 @@ begin
 end;
 $$;
 
-revoke all on function public.register_installation(uuid,text,text) from public, anon;
-grant execute on function public.register_installation(uuid,text,text) to authenticated;
+revoke all on function public.register_installation(uuid,text,text) from public;
+grant execute on function public.register_installation(uuid,text,text) to anon, authenticated;
 
 -- ====================================================================
 -- 7. RPC : update_last_active (security definer)
@@ -310,9 +316,9 @@ begin
       count(*) filter (where created_at >= now() - interval '7 days') as week,
       count(*) filter (where created_at >= now() - interval '30 days') as month,
       count(*) filter (where (payload_json ->> 'mode') = 'local') as mode_local,
-      count(*) filter (where (payload_json ->> 'mode') = 'online') as mode_online,
+      count(*) filter (where (payload_json ->> 'mode') in ('online', 'internet')) as mode_online,
       count(*) filter (where (payload_json ->> 'mode') = 'wifi') as mode_wifi,
-      count(*) filter (where (payload_json ->> 'mode') = 'bluetooth') as mode_bluetooth,
+      count(*) filter (where (payload_json ->> 'mode') in ('bluetooth', 'ble')) as mode_bluetooth,
       count(*) filter (where (payload_json ->> 'mode') = 'bot') as mode_bot
     from public.progress_events
     where is_test = false

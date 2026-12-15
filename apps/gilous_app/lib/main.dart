@@ -16,14 +16,17 @@ Future<void> main() async {
   await AuthService.init();
   final container = ProviderContainer();
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const GilousApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const GilousApp()),
   );
   // Synchro au demarrage (reouverture de l'app) : pousse les evenements
   // en attente si une session est active, sinon ne fait rien.
   unawaited(container.read(syncServiceProvider).syncNow());
+  // Statistiques admin : enregistre l'installation (invites inclus) et
+  // met a jour last_active_at si une session est active. Sans effet hors ligne.
+  unawaited(
+    container.read(accountServiceProvider).registerCurrentInstallation(),
+  );
+  unawaited(container.read(accountServiceProvider).touchLastActive());
 }
 
 class GilousApp extends ConsumerWidget {

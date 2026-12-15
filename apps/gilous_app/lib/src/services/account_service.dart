@@ -1,3 +1,8 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'auth_service.dart';
 
 /// Rôle du compte (`profiles.role`), attribué uniquement côté serveur
@@ -47,6 +52,145 @@ class TesterUnlock {
     return TesterUnlock(
       kind: key.substring(0, idx),
       itemId: key.substring(idx + 1),
+    );
+  }
+}
+
+/// Cle de plateforme pour `installations.platform` (contrainte SQL).
+String platformKeyFor({required bool isWeb, required TargetPlatform platform}) {
+  if (isWeb) return 'web';
+  switch (platform) {
+    case TargetPlatform.android:
+      return 'android';
+    case TargetPlatform.iOS:
+      return 'ios';
+    case TargetPlatform.macOS:
+      return 'macos';
+    case TargetPlatform.windows:
+      return 'windows';
+    default:
+      return 'unknown';
+  }
+}
+
+/// Plateforme courante (Web d'abord, sinon plateforme Flutter).
+String currentPlatformKey() =>
+    platformKeyFor(isWeb: kIsWeb, platform: defaultTargetPlatform);
+
+/// Agregats du dashboard admin (RPC `admin_dashboard_stats`).
+/// Aucune donnee personnelle : uniquement des compteurs, les parties
+/// de test (`is_test = true`) sont exclues cote serveur.
+class AdminDashboardStats {
+  const AdminDashboardStats({
+    required this.period,
+    required this.accountsTotal,
+    required this.accountsNewPeriod,
+    required this.accountsNewToday,
+    required this.accountsNew7d,
+    required this.accountsNew30d,
+    required this.activeToday,
+    required this.active7d,
+    required this.active30d,
+    required this.lastKnownActivity,
+    required this.installsTotal,
+    required this.installsNewToday,
+    required this.installsNew7d,
+    required this.installsNew30d,
+    required this.installsByPlatform,
+    required this.matchesTotal,
+    required this.matchesToday,
+    required this.matchesWeek,
+    required this.matchesMonth,
+    required this.matchesByMode,
+  });
+
+  final String period;
+  final int accountsTotal;
+  final int accountsNewPeriod;
+  final int accountsNewToday;
+  final int accountsNew7d;
+  final int accountsNew30d;
+  final int activeToday;
+  final int active7d;
+  final int active30d;
+  final String? lastKnownActivity;
+  final int installsTotal;
+  final int installsNewToday;
+  final int installsNew7d;
+  final int installsNew30d;
+  final Map<String, int> installsByPlatform;
+  final int matchesTotal;
+  final int matchesToday;
+  final int matchesWeek;
+  final int matchesMonth;
+  final Map<String, int> matchesByMode;
+
+  static const AdminDashboardStats empty = AdminDashboardStats(
+    period: '30d',
+    accountsTotal: 0,
+    accountsNewPeriod: 0,
+    accountsNewToday: 0,
+    accountsNew7d: 0,
+    accountsNew30d: 0,
+    activeToday: 0,
+    active7d: 0,
+    active30d: 0,
+    lastKnownActivity: null,
+    installsTotal: 0,
+    installsNewToday: 0,
+    installsNew7d: 0,
+    installsNew30d: 0,
+    installsByPlatform: <String, int>{},
+    matchesTotal: 0,
+    matchesToday: 0,
+    matchesWeek: 0,
+    matchesMonth: 0,
+    matchesByMode: <String, int>{},
+  );
+
+  static int _asInt(Object? v) {
+    if (v is num) return v.toInt();
+    return int.tryParse('${v ?? ''}') ?? 0;
+  }
+
+  static Map<String, int> _asIntMap(Object? v) {
+    if (v is Map) {
+      return v.map((k, val) => MapEntry<String, int>('$k', _asInt(val)));
+    }
+    return const <String, int>{};
+  }
+
+  static Map<String, dynamic> _asMap(Object? v) {
+    if (v is Map) return Map<String, dynamic>.from(v);
+    return const <String, dynamic>{};
+  }
+
+  factory AdminDashboardStats.fromJson(Map<String, dynamic> json) {
+    final accounts = _asMap(json['accounts']);
+    final activity = _asMap(json['activity']);
+    final installs = _asMap(json['installations']);
+    final matches = _asMap(json['matches']);
+    return AdminDashboardStats(
+      period: '${json['period'] ?? '30d'}',
+      accountsTotal: _asInt(accounts['total']),
+      accountsNewPeriod: _asInt(accounts['new_period']),
+      accountsNewToday: _asInt(accounts['new_today']),
+      accountsNew7d: _asInt(accounts['new_7d']),
+      accountsNew30d: _asInt(accounts['new_30d']),
+      activeToday: _asInt(activity['active_today']),
+      active7d: _asInt(activity['active_7d']),
+      active30d: _asInt(activity['active_30d']),
+      lastKnownActivity: activity['last_known_activity']?.toString(),
+      installsTotal: _asInt(installs['total']),
+      installsNewToday: _asInt(installs['new_today']),
+      installsNew7d: _asInt(installs['new_7d']),
+      installsNew30d: _asInt(installs['new_30d']),
+      installsByPlatform: _asIntMap(installs['by_platform']),
+      matchesTotal: _asInt(matches['total']),
+      matchesToday: _asInt(matches['today']),
+      matchesWeek: _asInt(matches['week']),
+      matchesMonth: _asInt(matches['month']),
+      matchesByMode: _asIntMap(matches['by_mode']),
     );
   }
 }
@@ -170,5 +314,106 @@ class AccountService {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Statistiques admin (RPC `admin_dashboard_stats`, role admin verifie
+  /// cote serveur). Renvoie null si indisponible ou role insuffisant :
+  /// aucune donnee n'est exposee dans ce cas.
+  Future<AdminDashboardStats?> fetchAdminStats(String period) async {
+    final c = _auth.client;
+    if (c == null) return null;
+    final safe =
+        (period == '1d' || period == '7d' || period == '30d' || period == '90d')
+        ? period
+        : '30d';
+    try {
+      final res = await c.rpc(
+        'admin_dashboard_stats',
+        params: <String, dynamic>{'p_period': safe},
+      );
+      if (res is Map) {
+        return AdminDashboardStats.fromJson(Map<String, dynamic>.from(res));
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Enregistre/met a jour une installation (RPC `register_installation`).
+  /// Accessible aux invites (anon) : les installations Web/APK sans compte
+  /// sont comptees. Ne leve jamais.
+  Future<bool> registerInstallation({
+    required String installId,
+    required String platform,
+    String? appVersion,
+  }) async {
+    final c = _auth.client;
+    if (c == null) return false;
+    try {
+      await c.rpc(
+        'register_installation',
+        params: <String, dynamic>{
+          'p_install_id': installId,
+          'p_platform': platform,
+          'p_app_version': appVersion,
+        },
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Met a jour `profiles.last_active_at` (RPC `update_last_active`).
+  /// Sans session, ne fait rien. Ne leve jamais.
+  Future<bool> touchLastActive() async {
+    final c = _auth.client;
+    if (c == null || _auth.currentUserId == null) return false;
+    try {
+      await c.rpc('update_last_active');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _isUuidLike(String v) {
+    return RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(v);
+  }
+
+  static String _newUuidLike() {
+    final r = Random.secure();
+    String h(int n) =>
+        List<String>.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
+    return '${h(8)}-${h(4)}-4${h(3)}-a${h(3)}-${h(12)}';
+  }
+
+  /// Identifiant d'installation persistant (SharedPreferences).
+  /// Genere une seule fois, reutilise ensuite (meme appareil/navigateur).
+  Future<String> ensureInstallId() async {
+    const key = 'gilous_install_id';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final existing = prefs.getString(key);
+      if (existing != null && _isUuidLike(existing)) return existing;
+      final generated = _newUuidLike();
+      await prefs.setString(key, generated);
+      return generated;
+    } catch (_) {
+      return _newUuidLike();
+    }
+  }
+
+  /// Enregistre l'installation courante (id persistant + plateforme).
+  Future<bool> registerCurrentInstallation() async {
+    final id = await ensureInstallId();
+    return registerInstallation(
+      installId: id,
+      platform: currentPlatformKey(),
+      appVersion: '1.0.0+1',
+    );
   }
 }
