@@ -289,31 +289,65 @@ class AccountService {
     }
   }
 
-  /// Enregistre un match simulé du panneau Mode test dans
-  /// `tester_simulations` avec `is_test = true`. Aucun crédit XP réel :
-  /// la ligne ne passe pas par `apply_match_event`.
+  /// Payload d'un match simulé du panneau Mode test, destiné à
+  /// `apply_match_event` avec `is_test = true` : le serveur enregistre
+  /// l'événement dans `progress_events` SANS créditer XP/PR/stats
+  /// (migrations 20261215/20261216) et l'exclut des stats admin.
+  /// Faits bornés comme les vrais événements : résultat validé,
+  /// score clampé 0..1000, `id_client` UUID pour l'idempotence.
+  static Map<String, dynamic> buildTestMatchPayload(
+    String result, {
+    int score = 0,
+    String? idClient,
+  }) {
+    final safeResult = (result == 'win' || result == 'loss' || result == 'draw')
+        ? result
+        : 'draw';
+    final safeScore = score.clamp(0, 1000);
+    return <String, dynamic>{
+      'id_client': (idClient != null && _isUuidLike(idClient))
+          ? idClient
+          : _newUuidLike(),
+      'kind': 'match',
+      'pseudo': 'Joueur',
+      'mode': 'test',
+      'result': safeResult,
+      'score': safeScore,
+      'max_word_length': 0,
+      'best_word': '',
+      'bot_level': null,
+      'is_against_human': false,
+      'win_streak': 0,
+      'is_test': true,
+      'played_at': DateTime.now().toUtc().toIso8601String(),
+    };
+  }
+
+  /// Enregistre un match simulé du panneau Mode test : événement
+  /// `is_test = true` via `apply_match_event` (aucun crédit réel),
+  /// plus une ligne de journal dans `tester_simulations` (best effort).
   Future<bool> simulateTestMatch(String result, {int score = 0}) async {
     final c = _auth.client;
     final uid = _auth.currentUserId;
     if (c == null || uid == null) return false;
-    final safeResult = (result == 'win' || result == 'loss' || result == 'draw')
-        ? result
-        : 'draw';
+    final payload = buildTestMatchPayload(result, score: score);
     try {
-      await c.from('tester_simulations').insert(<String, dynamic>{
-        'account_id': uid,
-        'payload_json': <String, dynamic>{
-          'is_test': true,
-          'result': safeResult,
-          'mode': 'test',
-          'score': score,
-          'played_at': DateTime.now().toUtc().toIso8601String(),
-        },
-      });
-      return true;
+      await c.rpc(
+        'apply_match_event',
+        params: <String, dynamic>{'p_event': payload},
+      );
     } catch (_) {
       return false;
     }
+    try {
+      await c.from('tester_simulations').insert(<String, dynamic>{
+        'account_id': uid,
+        'payload_json': payload,
+      });
+    } catch (_) {
+      // Journal best effort : l'événement is_test est déjà enregistré.
+    }
+    return true;
   }
 
   /// Statistiques admin (RPC `admin_dashboard_stats`, role admin verifie

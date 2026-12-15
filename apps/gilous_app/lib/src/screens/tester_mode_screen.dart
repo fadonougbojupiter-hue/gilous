@@ -8,7 +8,7 @@ import '../theme/gilous_theme.dart';
 import '../widgets/gilous_design.dart';
 import '../widgets/responsive_scaffold.dart';
 
-/// Panneau « Mode test » (rôle `tester` uniquement, vérifié côté client
+/// Panneau « Mode test » (rôles `tester`/`admin`, vérifié côté client
 /// ici et côté serveur par RLS/RPC) : parties simulées `is_test = true`
 /// (aucun XP réel), déblocages virtuels (`tester_unlocks`, jamais les
 /// `unlocks` réels) et réinitialisation des données de test en 2 étapes.
@@ -105,7 +105,7 @@ class _TesterModeScreenState extends ConsumerState<TesterModeScreen> {
   Widget _buildRestricted() {
     return const GilousPanel(
       child: Text(
-        'Accès réservé au rôle tester. Si vous testez l\'application, '
+        'Accès réservé aux rôles tester et admin. Si vous testez l\'application, '
         'demandez à l\'administrateur d\'attribuer le rôle tester à '
         'votre compte (côté serveur uniquement).',
         key: Key('txt_tester_restricted'),
@@ -290,8 +290,9 @@ class _TesterModeScreenState extends ConsumerState<TesterModeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               roleAsync.when(
-                data: (role) =>
-                    role.isTester ? _buildPanel(unlocks) : _buildRestricted(),
+                data: (role) => role.canUseTesterUnlocks
+                    ? _buildPanel(unlocks)
+                    : _buildRestricted(),
                 loading: () =>
                     const GilousLoading(message: 'Vérification du rôle…'),
                 error: (e, st) => _buildRestricted(),

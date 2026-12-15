@@ -264,7 +264,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   email: auth.currentEmail ?? '',
                   profile: profile,
                   busy: _busy,
-                  onTesterMode: role == AccountRole.tester
+                  onTesterMode: role?.canUseTesterUnlocks == true
                       ? _openTesterMode
                       : null,
                   onAdminDashboard: role == AccountRole.admin

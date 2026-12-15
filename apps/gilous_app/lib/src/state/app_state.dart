@@ -40,17 +40,26 @@ final accountRoleProvider = FutureProvider<AccountRole>((ref) async {
 });
 
 /// Catalogue réel (thèmes + avatars) pour les déblocages virtuels testeur.
+/// Les cadres/titres/effets n'ont pas encore de catalogue UI dédié dans
+/// l'app : leurs identifiants 0..2 (ceux du panneau Mode test) sont inclus
+/// pour que « Tout débloquer (virtuel) » couvre les 5 kinds.
 List<TesterUnlock> catalogUnlocks() => [
   for (final t in ProgressionConfig.themes)
     TesterUnlock(kind: 'theme', itemId: '${t.id}'),
   for (final a in gilousAvatars)
     TesterUnlock(kind: 'avatar', itemId: '${a.id}'),
+  for (final kind in const <String>['frame', 'title', 'effect'])
+    for (var i = 0; i < 3; i++) TesterUnlock(kind: kind, itemId: '$i'),
 ];
 
 /// Déblocages virtuels testeur (`tester_unlocks`) : clés `kind:itemId`.
 /// N'écrit jamais dans les déblocages réels locaux/serveur.
 class TesterUnlocksNotifier extends StateNotifier<Set<String>> {
-  TesterUnlocksNotifier(this._service) : super(const <String>{});
+  TesterUnlocksNotifier(this._service) : super(const <String>{}) {
+    // Chargement initial : les écrans Collection/Profil affichent les
+    // déblocages virtuels sans devoir visiter le panneau Mode test.
+    unawaited(load());
+  }
 
   final AccountService _service;
 

@@ -97,14 +97,39 @@ void main() {
       expect(TesterUnlock.parse('bogus').itemId, '');
     });
 
-    test('catalogue virtuel = thèmes + avatars réels', () {
-      final catalog = catalogUnlocks();
-      expect(
-        catalog.length,
-        ProgressionConfig.themes.length + gilousAvatars.length,
+    test(
+      'catalogue virtuel = thèmes + avatars réels + cadres/titres/effets',
+      () {
+        final catalog = catalogUnlocks();
+        expect(
+          catalog.length,
+          ProgressionConfig.themes.length + gilousAvatars.length + 9,
+        );
+        expect(catalog.any((u) => u.key == 'theme:1'), isTrue);
+        expect(catalog.any((u) => u.kind == 'avatar'), isTrue);
+        expect(catalog.any((u) => u.key == 'frame:0'), isTrue);
+        expect(catalog.any((u) => u.key == 'title:1'), isTrue);
+        expect(catalog.any((u) => u.key == 'effect:2'), isTrue);
+      },
+    );
+
+    test('payload de simulation : is_test, faits bornés', () {
+      final payload = AccountService.buildTestMatchPayload(
+        'win',
+        score: 42,
+        idClient: '123e4567-e89b-42d3-a456-426614174000',
       );
-      expect(catalog.any((u) => u.key == 'theme:1'), isTrue);
-      expect(catalog.any((u) => u.kind == 'avatar'), isTrue);
+      expect(payload['is_test'], isTrue);
+      expect(payload['result'], 'win');
+      expect(payload['score'], 42);
+      expect(payload['id_client'], '123e4567-e89b-42d3-a456-426614174000');
+      final bogus = AccountService.buildTestMatchPayload('bogus', score: 99999);
+      expect(bogus['result'], 'draw');
+      expect(bogus['score'], 1000);
+      expect(
+        AccountService.buildTestMatchPayload('loss', score: -5)['score'],
+        0,
+      );
     });
   });
 
@@ -141,6 +166,12 @@ void main() {
       expect(fake.simulations, ['win']);
       expect(find.byKey(const Key('txt_test_simulations')), findsOneWidget);
       expect(find.textContaining('win (is_test = true)'), findsOneWidget);
+    });
+
+    testWidgets('admin : panneau Mode test accessible', (tester) async {
+      await pumpTesterMode(tester, AccountRole.admin);
+      expect(find.byKey(const Key('btn_test_win')), findsOneWidget);
+      expect(find.byKey(const Key('txt_tester_restricted')), findsNothing);
     });
 
     testWidgets('testeur : réinitialisation en 2 étapes', (tester) async {
