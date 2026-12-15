@@ -61,14 +61,13 @@ void main() {
   });
 
   group('AuthService reinitialisation', () {
-    test('redirectTo absolu vers GitHub Pages', () {
-      expect(
-        AuthService.passwordResetRedirectTo.startsWith('https://'),
-        isTrue,
-      );
+    test('redirectTo absolu vers la racine GitHub Pages', () {
+      // Racine et non /auth/callback : GitHub Pages repond 404 sur ce
+      // sous-chemin (verifie le 15/12/2026), la racine repond 200 et
+      // Supabase ajoute ses parametres en fragment/query sur l'URL.
       expect(
         AuthService.passwordResetRedirectTo,
-        contains('/gilous/auth/callback'),
+        'https://fadonougbojupiter-hue.github.io/gilous/',
       );
     });
 

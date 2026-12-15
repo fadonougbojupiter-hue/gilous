@@ -197,10 +197,15 @@ class AuthService {
 
   /// URL de retour du lien de reinitialisation (GitHub Pages, absolue).
   /// A ajouter aux Redirect URLs du dashboard Supabase (Authentication).
+  /// Racine du site et NON /auth/callback : GitHub Pages repond 404 sur
+  /// ce sous-chemin (verifie le 15/12/2026 : racine 200, callback 404),
+  /// alors que Supabase ajoute ses parametres en fragment/query sur
+  /// l'URL de retour : sur la racine, l'app demarre et detecte
+  /// `type=recovery` (isPasswordRecoveryUri / evenement passwordRecovery).
   /// Repli Web documente : aucun plugin deep-link dans l'app, le lien
   /// s'ouvre donc dans le navigateur (version Web) sur APK comme sur Web.
   static const String passwordResetRedirectTo =
-      'https://fadonougbojupiter-hue.github.io/gilous/auth/callback';
+      'https://fadonougbojupiter-hue.github.io/gilous/';
 
   /// Message generique : ne revele jamais si l'e-mail existe.
   static const String genericResetMessage =
