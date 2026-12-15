@@ -67,15 +67,20 @@ class GilousApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final profile = ref.watch(profileProvider);
     return MaterialApp(
       navigatorKey: gilousNavigatorKey,
       title: 'A à Z Gilous',
       debugShowCheckedModeBanner: false,
-      theme: buildGilousTheme(highContrast: settings.highContrastTheme),
+      theme: buildGilousTheme(
+        highContrast: settings.highContrastTheme,
+        themeId: profile.themeId,
+      ),
       // Fond royal commun (dégradé bleu nuit → violet, halos discrets)
       // derrière tous les écrans. Version simplifiée sans particules :
       // les écrans de jeu restent sobres ; l'accueil ajoute ses étoiles.
       builder: (context, child) => GilousBackground(
+        themeId: profile.themeId,
         simplified: true,
         child: child ?? const SizedBox.shrink(),
       ),

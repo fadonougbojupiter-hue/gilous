@@ -50,7 +50,25 @@ class CollectionScreen extends ConsumerWidget {
                     !theme.unlocked &&
                     !profile.unlockedThemeIds.contains(theme.id) &&
                     testerUnlocks.contains('theme:${theme.id}'),
-                onTap: isTester
+                equipped: profile.themeId == theme.id,
+                onTap:
+                    (theme.unlocked ||
+                        profile.unlockedThemeIds.contains(theme.id) ||
+                        testerUnlocks.contains('theme:${theme.id}'))
+                    ? () {
+                        ref
+                            .read(profileProvider.notifier)
+                            .equipTheme(
+                              theme.id,
+                              virtualUnlocked:
+                                  !theme.unlocked &&
+                                  !profile.unlockedThemeIds.contains(
+                                    theme.id,
+                                  ) &&
+                                  testerUnlocks.contains('theme:${theme.id}'),
+                            );
+                      }
+                    : isTester
                     ? () => ref
                           .read(testerUnlocksProvider.notifier)
                           .toggle('theme', '${theme.id}')
@@ -68,30 +86,34 @@ class _ThemeCard extends StatelessWidget {
     required this.theme,
     required this.unlocked,
     this.virtualOnly = false,
+    this.equipped = false,
     this.onTap,
   });
 
   final progress.ThemeConfig theme;
   final bool unlocked;
   final bool virtualOnly;
+  final bool equipped;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final palette = gilousThemePaletteFor(theme.id);
     return GestureDetector(
+      key: Key('theme_card_${theme.id}'),
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: GilousColors.royalGradient,
+          gradient: palette.backgroundGradient,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: unlocked
+            color: equipped || unlocked
                 ? GilousColors.gold.withValues(alpha: 0.5)
                 : Colors.white.withValues(alpha: 0.08),
-            width: unlocked ? 2 : 1,
+            width: equipped || unlocked ? 2 : 1,
           ),
         ),
         child: Row(
@@ -116,7 +138,9 @@ class _ThemeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    unlocked
+                    equipped
+                        ? 'Équipé'
+                        : unlocked
                         ? (virtualOnly
                               ? 'Débloqué (virtuel, test)'
                               : 'Débloqué')

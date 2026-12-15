@@ -67,12 +67,29 @@ class LocalStorageService {
     await p.setBool(_kMigrationDoneKey, true);
   }
 
-  Future<({bool sounds, bool music, double soundVolume, double musicVolume, bool vibrations, bool highContrast})> loadSettings() async {
+  Future<
+    ({
+      bool sounds,
+      bool music,
+      double soundVolume,
+      double musicVolume,
+      bool vibrations,
+      bool highContrast,
+    })
+  >
+  loadSettings() async {
     await _maybeMigrate();
     final p = await _getPrefs();
     final raw = p?.getString(_kSettingsKey);
     if (raw == null) {
-      return (sounds: true, music: true, soundVolume: 1.0, musicVolume: 0.8, vibrations: true, highContrast: false);
+      return (
+        sounds: true,
+        music: true,
+        soundVolume: 1.0,
+        musicVolume: 0.8,
+        vibrations: true,
+        highContrast: false,
+      );
     }
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
@@ -85,7 +102,14 @@ class LocalStorageService {
         highContrast: map['highContrast'] as bool? ?? false,
       );
     } catch (_) {
-      return (sounds: true, music: true, soundVolume: 1.0, musicVolume: 0.8, vibrations: true, highContrast: false);
+      return (
+        sounds: true,
+        music: true,
+        soundVolume: 1.0,
+        musicVolume: 0.8,
+        vibrations: true,
+        highContrast: false,
+      );
     }
   }
 
@@ -134,7 +158,7 @@ class LocalStorageService {
         avatarId: (map['avatarId'] as num?)?.toInt() ?? 1,
         frameId: 1,
         titleId: 1,
-        themeId: 1,
+        themeId: (map['themeId'] as num?)?.toInt() ?? 0,
         xp: 0,
         level: 1,
         pr: 0,
@@ -160,7 +184,7 @@ class LocalStorageService {
         avatarId: 1,
         frameId: 1,
         titleId: 1,
-        themeId: 1,
+        themeId: 0,
         xp: 0,
         level: 1,
         pr: 0,
@@ -186,24 +210,28 @@ class LocalStorageService {
   Future<void> saveProfile({
     required String pseudo,
     required int avatarId,
+    int? themeId,
   }) async {
     await _maybeMigrate();
+    final existing = await _db.loadProfile();
+    final effectiveThemeId = themeId ?? existing?.themeId ?? 0;
     final p = await _getPrefs();
     await p?.setString(
       _kProfileKey,
       jsonEncode(<String, dynamic>{
         'pseudo': pseudo,
         'avatarId': avatarId,
+        'themeId': effectiveThemeId,
       }),
     );
-
-    // Also save to Drift DB preserving existing progression
-    final existing = await _db.loadProfile();
     if (existing != null) {
-      await _db.saveProfile(existing.copyWith(
-        pseudo: pseudo,
-        avatarId: avatarId,
-      ));
+      await _db.saveProfile(
+        existing.copyWith(
+          pseudo: pseudo,
+          avatarId: avatarId,
+          themeId: effectiveThemeId,
+        ),
+      );
     } else {
       await _db.saveProfile(
         PlayerProfile(
@@ -211,7 +239,7 @@ class LocalStorageService {
           avatarId: avatarId,
           frameId: 1,
           titleId: 1,
-          themeId: 1,
+          themeId: effectiveThemeId,
           xp: 0,
           level: 1,
           pr: 0,
@@ -326,9 +354,17 @@ class LocalStorageService {
     return _db.loadUnlockIds(kind);
   }
 
-  Future<void> saveUnlock({required int kind, required int rewardId, required DateTime unlockedAt}) async {
+  Future<void> saveUnlock({
+    required int kind,
+    required int rewardId,
+    required DateTime unlockedAt,
+  }) async {
     await _maybeMigrate();
-    await _db.saveUnlock(kind: kind, rewardId: rewardId, unlockedAt: unlockedAt);
+    await _db.saveUnlock(
+      kind: kind,
+      rewardId: rewardId,
+      unlockedAt: unlockedAt,
+    );
   }
 
   Future<void> saveFullProfile(PlayerProfile profile) async {

@@ -119,14 +119,93 @@ Color gilousRankColor(Object rank) {
   }
 }
 
-ThemeData buildGilousTheme({bool highContrast = false}) {
-  final surface = highContrast
-      ? const Color(0xFF161C47)
-      : GilousColors.indigoSurface;
-  final cardColor = highContrast
-      ? const Color(0xFF1B2258)
-      : GilousColors.indigoCard;
-  final goldBorder = GilousColors.gold.withValues(alpha: 0.45);
+class GilousThemePalette {
+  const GilousThemePalette(
+    this.primary,
+    this.secondary,
+    this.surface,
+    this.card,
+    this.top,
+    this.mid,
+    this.bottom,
+    this.onPrimary,
+  );
+  final Color primary, secondary, surface, card, top, mid, bottom, onPrimary;
+  LinearGradient get backgroundGradient => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [top, mid, bottom],
+  );
+}
+
+GilousThemePalette gilousThemePaletteFor(int id) => switch (id) {
+  1 => const GilousThemePalette(
+    Color(0xFFFFD700),
+    Color(0xFFFF8F00),
+    Color(0xFF2B1E07),
+    Color(0xFF3A2A0A),
+    Color(0xFF1C1203),
+    Color(0xFF2E1F05),
+    Color(0xFF453005),
+    Color(0xFF2A1A00),
+  ),
+  2 => const GilousThemePalette(
+    Color(0xFF00E5FF),
+    Color(0xFFFF2E88),
+    Color(0xFF160A2E),
+    Color(0xFF200F42),
+    Color(0xFF050510),
+    Color(0xFF12002E),
+    Color(0xFF2A0050),
+    Color(0xFF001318),
+  ),
+  3 => const GilousThemePalette(
+    Color(0xFF9D7BFF),
+    Color(0xFF00BFA5),
+    Color(0xFF1E1033),
+    Color(0xFF2A1845),
+    Color(0xFF0D0221),
+    Color(0xFF1E0A3C),
+    Color(0xFF2E1065),
+    Color(0xFFFFFFFF),
+  ),
+  4 => const GilousThemePalette(
+    Color(0xFF38BDF8),
+    Color(0xFF818CF8),
+    Color(0xFF0F172A),
+    Color(0xFF1E293B),
+    Color(0xFF020617),
+    Color(0xFF0F172A),
+    Color(0xFF1E1B4B),
+    Color(0xFF082F49),
+  ),
+  5 => const GilousThemePalette(
+    Color(0xFFFFD700),
+    Color(0xFFFF6D00),
+    Color(0xFF2E0A0A),
+    Color(0xFF3D1212),
+    Color(0xFF1A0505),
+    Color(0xFF2E0A0A),
+    Color(0xFF451A03),
+    Color(0xFF2A1A00),
+  ),
+  _ => const GilousThemePalette(
+    GilousColors.gold,
+    GilousColors.violetLight,
+    GilousColors.indigoSurface,
+    GilousColors.indigoCard,
+    GilousColors.nightTop,
+    GilousColors.nightMid,
+    GilousColors.nightBottom,
+    GilousColors.onGold,
+  ),
+};
+
+ThemeData buildGilousTheme({bool highContrast = false, int themeId = 0}) {
+  final palette = gilousThemePaletteFor(themeId);
+  final surface = highContrast ? palette.mid : palette.surface;
+  final cardColor = highContrast ? palette.surface : palette.card;
+  final goldBorder = palette.primary.withValues(alpha: 0.45);
   final softBorder = Colors.white.withValues(alpha: 0.10);
 
   final base = ThemeData.dark(useMaterial3: true);
@@ -135,11 +214,11 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     // (MaterialApp.builder dans main.dart) derrière tous les écrans.
     scaffoldBackgroundColor: Colors.transparent,
     colorScheme: ColorScheme.dark(
-      primary: GilousColors.gold,
-      onPrimary: GilousColors.onGold,
-      secondary: GilousColors.violetLight,
+      primary: palette.primary,
+      onPrimary: palette.onPrimary,
+      secondary: palette.secondary,
       onSecondary: Colors.white,
-      tertiary: GilousColors.goldLight,
+      tertiary: palette.primary,
       surface: surface,
       onSurface: GilousColors.textLight,
       error: GilousColors.penaltyRed,
@@ -196,17 +275,17 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
         fontWeight: FontWeight.w700,
         color: GilousColors.textLight,
       ),
-      iconTheme: const IconThemeData(color: GilousColors.goldLight),
+      iconTheme: IconThemeData(color: palette.primary),
     ),
     // Bouton principal : or (même action = même style partout).
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: GilousColors.gold,
-        foregroundColor: GilousColors.onGold,
-        disabledBackgroundColor: GilousColors.gold.withValues(alpha: 0.45),
-        disabledForegroundColor: GilousColors.onGold.withValues(alpha: 0.6),
+        backgroundColor: palette.primary,
+        foregroundColor: palette.onPrimary,
+        disabledBackgroundColor: palette.primary.withValues(alpha: 0.45),
+        disabledForegroundColor: palette.onPrimary.withValues(alpha: 0.6),
         elevation: 4,
-        shadowColor: GilousColors.gold.withValues(alpha: 0.45),
+        shadowColor: palette.primary.withValues(alpha: 0.45),
         textStyle: const TextStyle(
           fontFamily: 'Poppins',
           fontWeight: FontWeight.w700,
@@ -219,7 +298,7 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: GilousColors.violetLight,
+        backgroundColor: palette.secondary,
         foregroundColor: Colors.white,
         textStyle: const TextStyle(
           fontFamily: 'Poppins',
@@ -234,10 +313,8 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: GilousColors.lavender,
-        side: BorderSide(
-          color: GilousColors.violetLight.withValues(alpha: 0.7),
-        ),
-        backgroundColor: GilousColors.violetDeep.withValues(alpha: 0.35),
+        side: BorderSide(color: palette.secondary.withValues(alpha: 0.7)),
+        backgroundColor: palette.secondary.withValues(alpha: 0.25),
         textStyle: const TextStyle(
           fontFamily: 'Poppins',
           fontWeight: FontWeight.w600,
@@ -251,7 +328,7 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     // Bouton discret.
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: GilousColors.goldLight,
+        foregroundColor: palette.primary,
         textStyle: const TextStyle(
           fontFamily: 'Poppins',
           fontWeight: FontWeight.w600,
@@ -263,10 +340,10 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
-        backgroundColor: GilousColors.indigoSurface.withValues(alpha: 0.9),
+        backgroundColor: palette.surface.withValues(alpha: 0.9),
         foregroundColor: GilousColors.lavender,
-        selectedBackgroundColor: GilousColors.gold,
-        selectedForegroundColor: GilousColors.onGold,
+        selectedBackgroundColor: palette.primary,
+        selectedForegroundColor: palette.onPrimary,
         side: BorderSide(color: goldBorder),
         textStyle: const TextStyle(
           fontFamily: 'Poppins',
@@ -288,7 +365,7 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: GilousColors.indigoSurface.withValues(alpha: 0.92),
+      fillColor: palette.surface.withValues(alpha: 0.92),
       labelStyle: const TextStyle(color: GilousColors.lavender),
       hintStyle: TextStyle(
         color: GilousColors.textMuted.withValues(alpha: 0.8),
@@ -304,7 +381,7 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: GilousColors.gold, width: 1.6),
+        borderSide: BorderSide(color: palette.primary, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -354,7 +431,7 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: GilousColors.royalBlue,
+      backgroundColor: palette.surface,
       contentTextStyle: const TextStyle(color: GilousColors.textLight),
       actionTextColor: GilousColors.goldLight,
       behavior: SnackBarBehavior.floating,
@@ -365,60 +442,60 @@ ThemeData buildGilousTheme({bool highContrast = false}) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: GilousColors.indigoSurface,
-      selectedColor: GilousColors.gold.withValues(alpha: 0.85),
+      selectedColor: palette.primary.withValues(alpha: 0.85),
       labelStyle: const TextStyle(color: GilousColors.textLight),
       secondaryLabelStyle: const TextStyle(color: GilousColors.lavender),
       side: BorderSide(color: softBorder),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: GilousColors.gold,
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: palette.primary,
       linearTrackColor: Color(0x1FFFFFFF),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? GilousColors.onGold
+            ? palette.onPrimary
             : GilousColors.lavender,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? GilousColors.gold
+            ? palette.primary
             : GilousColors.indigoSurface,
       ),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: GilousColors.gold,
+      activeTrackColor: palette.primary,
       inactiveTrackColor: Colors.white.withValues(alpha: 0.15),
-      thumbColor: GilousColors.goldLight,
-      overlayColor: GilousColors.gold.withValues(alpha: 0.2),
+      thumbColor: palette.primary,
+      overlayColor: palette.primary.withValues(alpha: 0.2),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? GilousColors.gold
+            ? palette.primary
             : GilousColors.lavender,
       ),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? GilousColors.gold
+            ? palette.primary
             : Colors.transparent,
       ),
       checkColor: WidgetStateProperty.all(GilousColors.onGold),
       side: const BorderSide(color: GilousColors.lavender),
     ),
-    listTileTheme: const ListTileThemeData(
+    listTileTheme: ListTileThemeData(
       textColor: GilousColors.textLight,
-      iconColor: GilousColors.goldLight,
+      iconColor: palette.primary,
       subtitleTextStyle: TextStyle(color: GilousColors.lavender, fontSize: 13),
     ),
     dividerTheme: DividerThemeData(
       color: Colors.white.withValues(alpha: 0.10),
       thickness: 1,
     ),
-    iconTheme: const IconThemeData(color: GilousColors.goldLight),
+    iconTheme: IconThemeData(color: palette.primary),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
         TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),

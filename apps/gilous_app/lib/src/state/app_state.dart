@@ -221,6 +221,7 @@ class PlayerProfile {
   const PlayerProfile({
     this.pseudo = 'Joueur 1',
     this.avatarId = 1,
+    this.themeId = 0,
     this.xp = 0,
     this.level = 1,
     this.pr = 0,
@@ -243,6 +244,7 @@ class PlayerProfile {
 
   final String pseudo;
   final int avatarId;
+  final int themeId;
   final int xp;
   final int level;
   final int pr;
@@ -265,6 +267,7 @@ class PlayerProfile {
   PlayerProfile copyWith({
     String? pseudo,
     int? avatarId,
+    int? themeId,
     int? xp,
     int? level,
     int? pr,
@@ -287,6 +290,7 @@ class PlayerProfile {
     return PlayerProfile(
       pseudo: pseudo ?? this.pseudo,
       avatarId: avatarId ?? this.avatarId,
+      themeId: themeId ?? this.themeId,
       xp: xp ?? this.xp,
       level: level ?? this.level,
       pr: pr ?? this.pr,
@@ -320,9 +324,18 @@ class ProfileNotifier extends StateNotifier<PlayerProfile> {
   Future<void> _restore() async {
     final loaded = await _storage.loadProfile();
     if (loaded == null) return;
+    final restoredThemeId =
+        ProgressionConfig.themes.any(
+          (th) =>
+              th.id == loaded.themeId &&
+              (th.unlocked || loaded.unlockedThemeIds.contains(th.id)),
+        )
+        ? loaded.themeId
+        : 0;
     state = PlayerProfile(
       pseudo: loaded.pseudo,
       avatarId: loaded.avatarId,
+      themeId: restoredThemeId,
       xp: loaded.xp,
       level: loaded.level,
       pr: loaded.pr,
@@ -347,13 +360,41 @@ class ProfileNotifier extends StateNotifier<PlayerProfile> {
   void update({required String pseudo, required int avatarId}) {
     final clean = pseudo.trim().isEmpty ? 'Joueur 1' : pseudo.trim();
     state = state.copyWith(pseudo: clean, avatarId: avatarId);
-    _storage.saveProfile(pseudo: clean, avatarId: avatarId);
+    _storage.saveProfile(
+      pseudo: clean,
+      avatarId: avatarId,
+      themeId: state.themeId,
+    );
+  }
+
+  /// Équipe un thème débloqué (réel, par défaut ou virtuel testeur).
+  /// Retourne true si le thème est devenu actif, false sinon.
+  Future<bool> equipTheme(int themeId, {bool virtualUnlocked = false}) async {
+    final exists = ProgressionConfig.themes.any((th) => th.id == themeId);
+    if (!exists) return false;
+    final theme = ProgressionConfig.themes.firstWhere((th) => th.id == themeId);
+    final allowed =
+        theme.unlocked ||
+        virtualUnlocked ||
+        state.unlockedThemeIds.contains(themeId);
+    if (!allowed) return false;
+    state = state.copyWith(themeId: themeId);
+    await _storage.saveProfile(
+      pseudo: state.pseudo,
+      avatarId: state.avatarId,
+      themeId: themeId,
+    );
+    return true;
   }
 
   /// Mode Dev : debloque tous les themes et avatars, persistance Drift.
   /// Permet de tester l'apparence de chaque theme sans jouer.
   Future<void> unlockAllDev() async {
-    await _storage.saveProfile(pseudo: state.pseudo, avatarId: state.avatarId);
+    await _storage.saveProfile(
+      pseudo: state.pseudo,
+      avatarId: state.avatarId,
+      themeId: state.themeId,
+    );
     final now = DateTime.now();
     final themeIds = ProgressionConfig.themes.map((t) => t.id).toSet();
     final avatarIds = gilousAvatars.map((a) => a.id).toSet();

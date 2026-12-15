@@ -16,20 +16,23 @@ class GilousBackground extends StatelessWidget {
     super.key,
     required this.child,
     this.simplified = false,
+    this.themeId = 0,
   });
 
   final Widget child;
   final bool simplified;
+  final int themeId;
 
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final showStars = !simplified && !reduced;
+    final palette = gilousThemePaletteFor(themeId);
     return Stack(
       children: <Widget>[
-        const Positioned.fill(
+        Positioned.fill(
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: GilousColors.nightGradient),
+            decoration: BoxDecoration(gradient: palette.backgroundGradient),
           ),
         ),
         if (showStars)
@@ -40,9 +43,7 @@ class GilousBackground extends StatelessWidget {
           top: -70,
           right: -50,
           child: _GlowCircle(
-            color: GilousColors.gold.withValues(
-              alpha: simplified ? 0.07 : 0.16,
-            ),
+            color: palette.primary.withValues(alpha: simplified ? 0.07 : 0.16),
             size: 190,
           ),
         ),
@@ -50,7 +51,7 @@ class GilousBackground extends StatelessWidget {
           bottom: -80,
           left: -60,
           child: _GlowCircle(
-            color: GilousColors.violetLight.withValues(
+            color: palette.secondary.withValues(
               alpha: simplified ? 0.10 : 0.22,
             ),
             size: 220,
@@ -132,14 +133,14 @@ class GilousPanel extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: <Color>[
-            GilousColors.royalBlue.withValues(alpha: 0.92),
-            GilousColors.nightMid.withValues(alpha: 0.92),
+            Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+            Theme.of(context).colorScheme.secondary.withValues(alpha: 0.35),
           ],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: goldBorder
-              ? GilousColors.gold.withValues(alpha: 0.5)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)
               : Colors.white.withValues(alpha: 0.10),
           width: 1.2,
         ),
@@ -218,7 +219,7 @@ class _PremiumButtonState extends State<PremiumButton>
         ),
         borderRadius: BorderRadius.circular(widget.borderRadius),
         border: Border.all(
-          color: GilousColors.goldLight.withValues(alpha: 0.75),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.75),
           width: 1.4,
         ),
         boxShadow: <BoxShadow>[
@@ -228,7 +229,8 @@ class _PremiumButtonState extends State<PremiumButton>
             offset: const Offset(0, 7),
           ),
           BoxShadow(
-            color: GilousColors.gold.withValues(alpha: 0.20),
+            color: Theme.of(context).colorScheme.primary
+                .withValues(alpha: 0.20),
             blurRadius: 20,
             offset: const Offset(0, 2),
           ),
