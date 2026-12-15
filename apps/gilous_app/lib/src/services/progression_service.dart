@@ -111,7 +111,11 @@ class ProgressionService {
         ? profile.pr +
               RankManager.prFromVictory(matchResult.botLevel, profile.rank)
         : profile.pr;
-    final newRank = RankManager.calculateRankFromPr(newPr);
+    final calculatedRank = RankManager.calculateRankFromPr(newPr);
+    // Aucune retrogradation : garder le rang le plus eleve (Option A).
+    final newRank = calculatedRank.rankIndex >= profile.rank.rankIndex
+        ? calculatedRank
+        : profile.rank;
 
     final newMatchesPlayed = profile.matchesPlayed + 1;
     final newMatchesWon = profile.matchesWon + (isVictory ? 1 : 0);

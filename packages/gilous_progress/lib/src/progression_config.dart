@@ -25,6 +25,15 @@ class ProgressionConfig {
   static const int xpYield60Matches = 10;
   static const int xpYield30Matches = 20;
 
+  // Bareme PR/rang Option A (miroir SQL : compute_rank, migration
+  // 20261217000000_bareme_pr_rang_option_a.sql).
+  static const int rankBronzeMin = 0;
+  static const int rankSilverMin = 500;
+  static const int rankGoldMin = 2000;
+  static const int rankPlatinumMin = 6000;
+  static const int rankDiamondMin = 15000;
+  static const int rankLegendMin = 35000;
+
   // Rangs Bronze à Légende. Les rangs ont un indice (1..6).
   static const List<RankConfig> ranks = [
     RankConfig(
@@ -37,65 +46,65 @@ class ProgressionConfig {
       prPerWinNivel4: 12,
       prPerWinNivel5: 18,
       prDivideByBotLevelBelow: [],
-      prThresholds: [100],
+      prThresholds: [500],
       prBotLevelRequiredForLegend: 10,
     ),
     RankConfig(
       name: 'Argent',
       rankIndex: 2,
-      prThreshold: 100,
+      prThreshold: 500,
       prPerWinNivel1: 3,
       prPerWinNivel2: 5,
       prPerWinNivel3: 8,
       prPerWinNivel4: 12,
       prPerWinNivel5: 18,
       prDivideByBotLevelBelow: [1],
-      prThresholds: [300],
+      prThresholds: [2000],
       prBotLevelRequiredForLegend: 10,
     ),
     RankConfig(
       name: 'Or',
       rankIndex: 3,
-      prThreshold: 300,
+      prThreshold: 2000,
       prPerWinNivel1: 3,
       prPerWinNivel2: 5,
       prPerWinNivel3: 8,
       prPerWinNivel4: 12,
       prPerWinNivel5: 18,
       prDivideByBotLevelBelow: [1, 2],
-      prThresholds: [600],
+      prThresholds: [6000],
       prBotLevelRequiredForLegend: 10,
     ),
     RankConfig(
       name: 'Platine',
       rankIndex: 4,
-      prThreshold: 600,
+      prThreshold: 6000,
       prPerWinNivel1: 3,
       prPerWinNivel2: 5,
       prPerWinNivel3: 8,
       prPerWinNivel4: 12,
       prPerWinNivel5: 18,
       prDivideByBotLevelBelow: [1, 2, 3],
-      prThresholds: [1000],
+      prThresholds: [15000],
       prBotLevelRequiredForLegend: 10,
     ),
     RankConfig(
       name: 'Diamant',
       rankIndex: 5,
-      prThreshold: 1000,
+      prThreshold: 15000,
       prPerWinNivel1: 3,
       prPerWinNivel2: 5,
       prPerWinNivel3: 8,
       prPerWinNivel4: 12,
       prPerWinNivel5: 18,
       prDivideByBotLevelBelow: [1, 2, 3, 4],
-      prThresholds: [1500],
+      prThresholds: [35000],
       prBotLevelRequiredForLegend: 10,
     ),
     RankConfig(
       name: 'Légende',
       rankIndex: 6,
-      prThreshold: 1500,
+      prThreshold: 35000,
       prPerWinNivel1: 3,
       prPerWinNivel2: 5,
       prPerWinNivel3: 8,

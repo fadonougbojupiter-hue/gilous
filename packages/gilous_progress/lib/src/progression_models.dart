@@ -2,11 +2,11 @@ library gilous_progress.models;
 
 enum PlayerRank {
   bronze(1, 'Bronze', 0),
-  silver(2, 'Argent', 100),
-  gold(3, 'Or', 300),
-  platinum(4, 'Platine', 600),
-  diamond(5, 'Diamant', 1000),
-  legend(6, 'Légende', 1500);
+  silver(2, 'Argent', 500),
+  gold(3, 'Or', 2000),
+  platinum(4, 'Platine', 6000),
+  diamond(5, 'Diamant', 15000),
+  legend(6, 'Légende', 35000);
 
   const PlayerRank(this.rankIndex, this.label, this.prThreshold);
   final int rankIndex;

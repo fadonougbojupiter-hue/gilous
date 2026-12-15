@@ -214,4 +214,20 @@ void main() {
       expect(ChallengeManager.checkChallengeProgress(progress, result), isTrue);
     });
   });
+
+  group('Bareme PR/rang Option A', () {
+    test('seuils officiels 0/500/2000/6000/15000/35000', () {
+      expect(RankManager.calculateRankFromPr(0), PlayerRank.bronze);
+      expect(RankManager.calculateRankFromPr(499), PlayerRank.bronze);
+      expect(RankManager.calculateRankFromPr(500), PlayerRank.silver);
+      expect(RankManager.calculateRankFromPr(1999), PlayerRank.silver);
+      expect(RankManager.calculateRankFromPr(2000), PlayerRank.gold);
+      expect(RankManager.calculateRankFromPr(5999), PlayerRank.gold);
+      expect(RankManager.calculateRankFromPr(6000), PlayerRank.platinum);
+      expect(RankManager.calculateRankFromPr(14999), PlayerRank.platinum);
+      expect(RankManager.calculateRankFromPr(15000), PlayerRank.diamond);
+      expect(RankManager.calculateRankFromPr(34999), PlayerRank.diamond);
+      expect(RankManager.calculateRankFromPr(35000), PlayerRank.legend);
+    });
+  });
 }

@@ -22,7 +22,7 @@ void main() {
         themeId: 4,
         xp: 1250,
         level: 6,
-        pr: 450,
+        pr: 600,
         rank: PlayerRank.silver,
         currentWinStreak: 3,
         bestWinStreak: 7,
@@ -51,7 +51,7 @@ void main() {
       expect(loaded.themeId, 4);
       expect(loaded.xp, 1250);
       expect(loaded.level, 6);
-      expect(loaded.pr, 450);
+      expect(loaded.pr, 600);
       expect(loaded.rank, PlayerRank.silver);
       expect(loaded.currentWinStreak, 3);
       expect(loaded.bestWinStreak, 7);
