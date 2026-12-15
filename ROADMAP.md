@@ -212,3 +212,11 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - [x] Volet C — Mot de passe oublié : lien sur l'écran Compte, envoi générique, écran nouveau mot de passe avec confirmation, lien expiré géré, repli Web documenté (pas de deep-link APK). Commit `2b99234`.
 - Tests : `flutter test` 75 verts (dont `account_roles_test`, `admin_dashboard_test`, `password_reset_test`), `dart test` packages verts, `flutter analyze` 0 erreur (infos `deprecated_member_use` préexistantes uniquement).
 - Reste au propriétaire : appliquer `supabase/migrations/20261215000000_tester_admin_stats.sql` (SQL Editor ou `supabase db push`), allowlister la redirection GitHub Pages dans Supabase, configurer SMTP Brevo Free, attribuer les rôles `tester`/`admin` en SQL, valider le flux e-mail réel. Deep-link APK natif différé (plugin type `app_links` à ajouter ultérieurement si souhaité).
+
+## Etape 2 : bot_level, anti-abus XP, bareme PR/rang Option A (2026-12-15)
+- [x] Etape 1 : comptes joueurs + synchro Supabase (migrations 20261214/20261215, roles tester/admin, mot de passe oublie).
+- [x] Etape 2 : correction bot_level reel dans la synchro (commit `228e29b`).
+- [x] Etape 3 : anti-abus XP serveur (plafond 1500 XP/24 h + rendement decroissant, commit `23b7efe`) et bareme PR/rang Option A 0/500/2000/6000/15000/35000 (commit `10d1b9d`).
+- [ ] Etape 4 : mot du jour.
+- [ ] Etape 5 : hebergement serveur.
+- Reste au proprietaire : appliquer les migrations `20261216000000_xp_anti_abus.sql` puis `20261217000000_bareme_pr_rang_option_a.sql` dans Supabase (SQL Editor ou `supabase db push`), dans cet ordre apres 20261215.

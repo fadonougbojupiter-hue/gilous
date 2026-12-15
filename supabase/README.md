@@ -5,8 +5,12 @@
    (Alternative : Supabase CLI `supabase db push`.)
 2. Dashboard Supabase du projet → SQL Editor → coller `migrations/20261215000000_tester_admin_stats.sql` → Run.
    (Alternative : Supabase CLI `supabase db push`.)
-3. Authentication → Providers → Email : activé. Pour un développement fluide, désactiver « Confirm email » (sinon l'inscription exige la confirmation du mail avant la première session).
-4. Configurer SMTP gratuit (voir section SMTP ci-dessous). Le flux « Mot de passe oublié » est en place dans l'app ; sans SMTP personnalisé, c'est le mailer intégré Supabase qui envoie les liens (limité, parfois lent ou bloqué selon les quotas Free).
+3. Dashboard Supabase > SQL Editor > coller `migrations/20261216000000_xp_anti_abus.sql` > Run (anti-abus XP : plafond 1500 XP/24 h + rendement decroissant dans `apply_match_event`).
+   (Alternative : Supabase CLI `supabase db push`.)
+4. Dashboard Supabase > SQL Editor > coller `migrations/20261217000000_bareme_pr_rang_option_a.sql` > Run (bareme PR/rang Option A 0/500/2000/6000/15000/35000 + recalcul de `profiles.rank`, sans perte de PR).
+   (Alternative : Supabase CLI `supabase db push`.)
+5. Authentication → Providers → Email : activé. Pour un développement fluide, désactiver « Confirm email » (sinon l'inscription exige la confirmation du mail avant la première session).
+6. Configurer SMTP gratuit (voir section SMTP ci-dessous). Le flux « Mot de passe oublié » est en place dans l'app ; sans SMTP personnalisé, c'est le mailer intégré Supabase qui envoie les liens (limité, parfois lent ou bloqué selon les quotas Free).
 
 ## Clés
 - Côté client (app/Web) : uniquement la clé publique (`sb_publishable_...`) via `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`.
