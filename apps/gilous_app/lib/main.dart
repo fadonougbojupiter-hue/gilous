@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'src/screens/home_screen.dart';
+import 'src/screens/new_password_screen.dart';
 import 'src/services/auth_service.dart';
 import 'src/state/app_state.dart';
 import 'src/theme/gilous_theme.dart';
 import 'src/widgets/gilous_design.dart';
+
+final GlobalKey<NavigatorState> gilousNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +32,33 @@ Future<void> main() async {
     container.read(accountServiceProvider).registerCurrentInstallation(),
   );
   unawaited(container.read(accountServiceProvider).touchLastActive());
+  // Retour de lien de reinitialisation (Web) : ouvre l'ecran de nouveau
+  // mot de passe une seule fois, via l'URI initiale ou l'evenement
+  // passwordRecovery de Supabase.
+  var recoveryPushed = false;
+  void pushRecovery() {
+    if (recoveryPushed) return;
+    recoveryPushed = true;
+    gilousNavigatorKey.currentState?.push(
+      MaterialPageRoute<void>(builder: (_) => const SetNewPasswordScreen()),
+    );
+  }
+
+  if (isPasswordRecoveryUri(Uri.base)) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => pushRecovery());
+  }
+  unawaited(
+    container
+        .read(authServiceProvider)
+        .onAuthStateChange
+        .listen((state) {
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            pushRecovery();
+          }
+        })
+        .asFuture<void>()
+        .catchError((_) {}),
+  );
 }
 
 class GilousApp extends ConsumerWidget {
@@ -36,6 +68,7 @@ class GilousApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     return MaterialApp(
+      navigatorKey: gilousNavigatorKey,
       title: 'A à Z Gilous',
       debugShowCheckedModeBanner: false,
       theme: buildGilousTheme(highContrast: settings.highContrastTheme),

@@ -12,12 +12,19 @@ class AuthResult {
   final String? email;
 }
 
+/// Vrai si l'URI (fragment ou query) contient `type=recovery` :
+/// retour du lien de reinitialisation Supabase sur le Web.
+bool isPasswordRecoveryUri(Uri uri) {
+  final haystack = '${uri.fragment} ${uri.query}'.toLowerCase();
+  return haystack.contains('type=recovery');
+}
+
 /// Authentification Supabase (email + mot de passe). Sans configuration
 /// (`--dart-define` absents) ou si l'initialisation échoue, le service est
 /// « indisponible » : l'app reste 100 % jouable en mode invité.
 class AuthService {
   AuthService({bool? configuredOverride})
-      : _configuredOverride = configuredOverride;
+    : _configuredOverride = configuredOverride;
 
   final bool? _configuredOverride;
   bool _initialized = false;
@@ -73,7 +80,8 @@ class AuthService {
     required String pseudo,
   }) async {
     final c = client;
-    if (c == null) return const AuthResult(ok: false, message: unavailableMessage);
+    if (c == null)
+      return const AuthResult(ok: false, message: unavailableMessage);
     try {
       final res = await c.auth.signUp(
         email: email.trim(),
@@ -84,7 +92,8 @@ class AuthService {
       if (user == null) {
         return const AuthResult(
           ok: false,
-          message: 'Inscription impossible pour l’instant. Réessayez plus tard.',
+          message:
+              'Inscription impossible pour l’instant. Réessayez plus tard.',
         );
       }
       // Le trigger SQL cree la ligne profiles ; si une session est deja
@@ -119,7 +128,8 @@ class AuthService {
     required String password,
   }) async {
     final c = client;
-    if (c == null) return const AuthResult(ok: false, message: unavailableMessage);
+    if (c == null)
+      return const AuthResult(ok: false, message: unavailableMessage);
     try {
       final res = await c.auth.signInWithPassword(
         email: email.trim(),
@@ -151,7 +161,8 @@ class AuthService {
   /// Supprime le compte (RPC `delete_my_account`) puis ferme la session.
   Future<AuthResult> deleteAccount() async {
     final c = client;
-    if (c == null) return const AuthResult(ok: false, message: unavailableMessage);
+    if (c == null)
+      return const AuthResult(ok: false, message: unavailableMessage);
     try {
       await c.rpc('delete_my_account');
       await signOut();
@@ -184,20 +195,98 @@ class AuthService {
     return 'Opération refusée : $message';
   }
 
+  /// URL de retour du lien de reinitialisation (GitHub Pages, absolue).
+  /// A ajouter aux Redirect URLs du dashboard Supabase (Authentication).
+  /// Repli Web documente : aucun plugin deep-link dans l'app, le lien
+  /// s'ouvre donc dans le navigateur (version Web) sur APK comme sur Web.
+  static const String passwordResetRedirectTo =
+      'https://fadonougbojupiter-hue.github.io/gilous/auth/callback';
+
+  /// Message generique : ne revele jamais si l'e-mail existe.
+  static const String genericResetMessage =
+      'Si un compte existe avec cet e-mail, un lien de réinitialisation '
+      'vient d’être envoyé. Vérifiez votre boîte e-mail (et vos spams).';
+
   Future<AuthResult> resetPassword(String email) async {
     final c = client;
-    if (c == null) return const AuthResult(ok: false, message: 'Service de compte indisponible');
+    if (c == null) {
+      return const AuthResult(ok: false, message: unavailableMessage);
+    }
+    final clean = email.trim();
+    if (clean.isEmpty) {
+      return const AuthResult(
+        ok: false,
+        message:
+            'Saisissez votre adresse e-mail, puis touchez « Envoyer le lien ».',
+      );
+    }
     try {
       await c.auth.resetPasswordForEmail(
-        email,
-        redirectTo: '/auth/callback',
+        clean,
+        redirectTo: passwordResetRedirectTo,
       );
-      return AuthResult(
+      return const AuthResult(ok: true, message: genericResetMessage);
+    } on AuthException catch (e) {
+      final m = e.message.toLowerCase();
+      if (m.contains('rate limit') || m.contains('too many')) {
+        return const AuthResult(
+          ok: false,
+          message: 'Trop de tentatives. Réessayez dans quelques minutes.',
+        );
+      }
+      // Ne jamais reveler si l'e-mail existe : meme message generique.
+      return const AuthResult(ok: true, message: genericResetMessage);
+    } catch (_) {
+      return const AuthResult(
+        ok: false,
+        message: 'Erreur réseau. Réessayez plus tard.',
+      );
+    }
+  }
+
+  /// Definit le nouveau mot de passe (session de recuperation requise,
+  /// etablie par Supabase au retour du lien e-mail). Ne touche jamais
+  /// au compte, a l'XP, au niveau, aux themes, aux trophees ou aux stats.
+  Future<AuthResult> updatePassword(String newPassword) async {
+    if (newPassword.length < 6) {
+      return const AuthResult(
+        ok: false,
+        message: 'Mot de passe trop faible (6 caractères minimum).',
+      );
+    }
+    final c = client;
+    if (c == null) {
+      return const AuthResult(ok: false, message: unavailableMessage);
+    }
+    try {
+      await c.auth.updateUser(UserAttributes(password: newPassword));
+      return const AuthResult(
         ok: true,
-        message: 'Un lien de réinitialisation a été envoyé. Vérifiez votre boîte e-mail.',
+        message: 'Mot de passe mis à jour. Vous pouvez continuer à jouer.',
       );
     } on AuthException catch (e) {
-      return AuthResult(ok: false, message: _mapError(e.message));
+      final m = e.message.toLowerCase();
+      if (m.contains('password')) {
+        return const AuthResult(
+          ok: false,
+          message: 'Mot de passe trop faible (6 caractères minimum).',
+        );
+      }
+      if (m.contains('session') ||
+          m.contains('expired') ||
+          m.contains('invalid') ||
+          m.contains('token')) {
+        return const AuthResult(
+          ok: false,
+          message:
+              'Lien expiré ou invalide : refaites une demande de '
+              'réinitialisation depuis l’écran Compte.',
+        );
+      }
+      return const AuthResult(
+        ok: false,
+        message: 'Mise à jour impossible pour l’instant. Réessayez plus tard.',
+      );
     } catch (_) {
       return const AuthResult(
         ok: false,

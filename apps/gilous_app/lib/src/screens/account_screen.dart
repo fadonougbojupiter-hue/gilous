@@ -146,23 +146,53 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     });
   }
 
-  void _forgotPassword() {
-    showDialog<void>(
+  Future<void> _forgotPassword() async {
+    final emailController = TextEditingController(
+      text: _loginEmailController.text.trim().isNotEmpty
+          ? _loginEmailController.text.trim()
+          : _emailController.text.trim(),
+    );
+    final email = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Mot de passe oublié'),
-        content: const Text(
-          'Récupération par e-mail indisponible pour l’instant '
-          '(pas de SMTP gratuit configuré).',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const Text(
+              'Saisissez l’adresse e-mail de votre compte. Si un compte '
+              'existe avec cet e-mail, un lien de réinitialisation sera '
+              'envoyé. Le lien s’ouvre dans la version Web de l’application.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('txt_reset_email'),
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Adresse e-mail'),
+            ),
+          ],
         ),
-        actions: [
+        actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Compris'),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            key: const Key('btn_send_reset_email'),
+            onPressed: () =>
+                Navigator.of(context).pop(emailController.text.trim()),
+            child: const Text('Envoyer le lien'),
           ),
         ],
       ),
     );
+    if (email == null || !mounted) return;
+    await _run(() async {
+      final result = await ref.read(authServiceProvider).resetPassword(email);
+      _showMessage(result.message);
+    });
   }
 
   void _openTesterMode() {
