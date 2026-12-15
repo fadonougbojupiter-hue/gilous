@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gilous_app/src/screens/account_screen.dart';
 import 'package:gilous_app/src/services/auth_service.dart';
 import 'package:gilous_app/src/services/local_storage_service.dart';
+import 'package:gilous_app/src/services/progression_service.dart';
 import 'package:gilous_app/src/services/sync_event.dart';
 import 'package:gilous_app/src/services/sync_service.dart';
 import 'package:gilous_app/src/state/app_state.dart' hide PlayerProfile;
@@ -520,6 +521,65 @@ void main() {
     });
   });
 
+  group('Anti-abus XP local (miroir du plafond serveur)', () {
+    // Payload dont l'XP brute vaut 155 : 20 + 30 (victoire) + 40 (humain)
+    // + 25 (mot de 9) + 40 (serie 10).
+    SyncEvent grosMatch(String id, {bool isTest = false}) {
+      return SyncEvent(
+        idClient: id,
+        payload: <String, dynamic>{
+          'id_client': id,
+          'kind': 'match',
+          'pseudo': 'Alice',
+          'mode': 'internet',
+          'result': 'win',
+          'score': 30,
+          'rounds': 1,
+          'max_word_length': 9,
+          'best_word': 'EXCELLENT',
+          'has_penalty': false,
+          'penalties': 0,
+          'bot_level': null,
+          'is_against_human': true,
+          'win_streak': 10,
+          'is_tiebreak_victory': false,
+          'is_test': isTest,
+          'played_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        createdAt: DateTime.now().toUtc(),
+      );
+    }
+
+    MatchSnapshot botSnapshot() => makeSnapshot(
+          players: const [
+            Player(id: 'p1', pseudo: 'Alice'),
+            Player(id: 'b1', pseudo: 'Bot (niveau 3)'),
+          ],
+          totalScores: const {'p1': 30, 'b1': 12},
+        );
+
+    test('plafond atteint apres 16 gros matchs du jour : dailyCapReached', () async {
+      final storage = LocalStorageService();
+      await storage.saveFullProfile(makeProfile());
+      for (var i = 0; i < 16; i++) {
+        await storage.enqueueSyncEvent(grosMatch('seed-$i'));
+      }
+      final result = await ProgressionService(storage)
+          .applyMatchResult(botSnapshot(), 'p1');
+      expect(result.dailyCapReached, isTrue);
+    });
+
+    test('les matchs is_test ne comptent ni dans le plafond ni dans le nombre', () async {
+      final storage = LocalStorageService();
+      await storage.saveFullProfile(makeProfile());
+      for (var i = 0; i < 16; i++) {
+        await storage.enqueueSyncEvent(grosMatch('seed-test-$i', isTest: true));
+      }
+      final result = await ProgressionService(storage)
+          .applyMatchResult(botSnapshot(), 'p1');
+      expect(result.dailyCapReached, isFalse);
+    });
+  });
   group('AccountScreen (repli invité sans configuration)', () {
     testWidgets('affiche le panneau service indisponible', (tester) async {
       final storage = LocalStorageService();

@@ -14,6 +14,17 @@ class ProgressionConfig {
   static const int xpLevelUpBase = 100;
   static const int xpLevelUpIncrement = 25;
 
+  // Anti-abus XP (miroir SQL : migration 20261216000000_xp_anti_abus.sql).
+  // Plafond journalier sur fenetre glissante de 24 h, matchs hors test
+  // uniquement (is_test exclus du plafond et du comptage).
+  static const int dailyXpCap = 1500;
+  // Rendement decroissant selon le numero du match dans la journee
+  // (1-indexe) : matchs 1-5 = 100 %, 6-10 = 60 %, 11-20 = 30 %, au-dela 10 %.
+  // Le coefficient s'applique AVANT le plafond journalier.
+  static const int xpYieldFullMatches = 5;
+  static const int xpYield60Matches = 10;
+  static const int xpYield30Matches = 20;
+
   // Rangs Bronze à Légende. Les rangs ont un indice (1..6).
   static const List<RankConfig> ranks = [
     RankConfig(

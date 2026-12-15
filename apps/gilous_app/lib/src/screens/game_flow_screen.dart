@@ -781,6 +781,7 @@ class _FinalResultsView extends ConsumerStatefulWidget {
 class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
   bool _applied = false;
   int? _xpGain;
+  bool _dailyCapReached = false;
   bool _progressionError = false;
 
   MatchSnapshot get snapshot => widget.snapshot;
@@ -809,7 +810,10 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
         unawaited(ref.read(syncServiceProvider).syncNow());
       } catch (_) {}
       if (!mounted) return;
-      setState(() => _xpGain = result.xpGain);
+      setState(() {
+        _xpGain = result.xpGain;
+        _dailyCapReached = result.dailyCapReached;
+      });
       if (result.unlockedAchievements.isNotEmpty) {
         await _showAchievementsDialog(result.unlockedAchievements);
       }
@@ -952,6 +956,20 @@ class _FinalResultsViewState extends ConsumerState<_FinalResultsView> {
                 color: GilousColors.goldLight,
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
+              ),
+            ),
+          ),
+        if (_dailyCapReached)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Plafond journalier atteint, reviens demain',
+              key: Key('daily_xp_cap_label'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: GilousColors.goldLight,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
               ),
             ),
           ),

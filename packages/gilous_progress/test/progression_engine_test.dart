@@ -120,6 +120,57 @@ void main() {
     });
   });
 
+  group('XpAntiAbuse (miroir serveur : plafond + rendement decroissant)', () {
+    test('courbe de rendement : 1-5 = 100 %, 6-10 = 60 %, 11-20 = 30 %, 21+ = 10 %', () {
+      expect(XpAntiAbuse.yieldPercentForMatch(1), 100);
+      expect(XpAntiAbuse.yieldPercentForMatch(5), 100);
+      expect(XpAntiAbuse.yieldPercentForMatch(6), 60);
+      expect(XpAntiAbuse.yieldPercentForMatch(10), 60);
+      expect(XpAntiAbuse.yieldPercentForMatch(11), 30);
+      expect(XpAntiAbuse.yieldPercentForMatch(20), 30);
+      expect(XpAntiAbuse.yieldPercentForMatch(21), 10);
+      expect(XpAntiAbuse.yieldPercentForMatch(100), 10);
+    });
+
+    test('le 6e match du jour applique le coefficient 60 %', () {
+      final r = XpAntiAbuse.creditFor(
+        rawXp: 100,
+        priorMatchesToday: 5,
+        xpCreditedToday: 0,
+      );
+      expect(r.yieldPercent, 60);
+      expect(r.creditedXp, 60);
+      expect(r.capReached, isFalse);
+    });
+
+    test('plafond journalier : 2 matchs successifs ne depassent pas dailyXpCap', () {
+      final first = XpAntiAbuse.creditFor(
+        rawXp: 1000,
+        priorMatchesToday: 0,
+        xpCreditedToday: 0,
+      );
+      expect(first.creditedXp, 1000);
+      final second = XpAntiAbuse.creditFor(
+        rawXp: 1000,
+        priorMatchesToday: 1,
+        xpCreditedToday: first.creditedXp,
+      );
+      expect(second.creditedXp, ProgressionConfig.dailyXpCap - 1000);
+      expect(second.capReached, isTrue);
+      expect(first.creditedXp + second.creditedXp,
+          ProgressionConfig.dailyXpCap);
+    });
+
+    test('plafond deja atteint : credit 0, match toujours valide (pas de penalite)', () {
+      final r = XpAntiAbuse.creditFor(
+        rawXp: 80,
+        priorMatchesToday: 3,
+        xpCreditedToday: ProgressionConfig.dailyXpCap,
+      );
+      expect(r.creditedXp, 0);
+      expect(r.capReached, isTrue);
+    });
+  });
   group('ChallengeManager', () {
     test('checkChallengeProgress botWin level 1', () {
       final progress = ChallengeProgress(

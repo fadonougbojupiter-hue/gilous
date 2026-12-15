@@ -50,6 +50,39 @@ class XpFormula {
   }
 }
 
+/// Anti-abus XP : miroir Dart pur de la regle appliquee cote serveur dans
+/// apply_match_event (migration 20261216000000_xp_anti_abus.sql). Le serveur
+/// fait foi pour le stockage ; ce miroir sert aux tests et au message
+/// « plafond journalier atteint » de l'ecran Resultat (hors ligne).
+class XpAntiAbuse {
+  /// Pourcentage de rendement du match numero [matchNumberToday] (1-indexe).
+  static int yieldPercentForMatch(int matchNumberToday) {
+    if (matchNumberToday <= ProgressionConfig.xpYieldFullMatches) return 100;
+    if (matchNumberToday <= ProgressionConfig.xpYield60Matches) return 60;
+    if (matchNumberToday <= ProgressionConfig.xpYield30Matches) return 30;
+    return 10;
+  }
+
+  /// XP creditee pour un match : rendement decroissant d'abord
+  /// (division entiere), puis troncature au plafond journalier restant.
+  /// Aucune penalite : le match reste valide, seule la recompense est bornee.
+  static ({int creditedXp, int yieldPercent, bool capReached}) creditFor({
+    required int rawXp,
+    required int priorMatchesToday,
+    required int xpCreditedToday,
+  }) {
+    final percent = yieldPercentForMatch(priorMatchesToday + 1);
+    final afterYield = rawXp * percent ~/ 100;
+    final remaining = ProgressionConfig.dailyXpCap - xpCreditedToday;
+    final room = remaining > 0 ? remaining : 0;
+    final credited = afterYield < room ? afterYield : room;
+    return (
+      creditedXp: credited,
+      yieldPercent: percent,
+      capReached: credited < afterYield,
+    );
+  }
+}
 class RankManager {
   static PlayerRank calculateRankFromPr(int pr) {
     PlayerRank current = PlayerRank.bronze;

@@ -10,11 +10,16 @@ class ProgressionResult {
     required this.xpGain,
     required this.profile,
     required this.unlockedAchievements,
+    this.dailyCapReached = false,
   });
 
   final int xpGain;
   final PlayerProfile profile;
   final List<AchievementProgress> unlockedAchievements;
+
+  /// True si le plafond journalier serveur (1500 XP / 24 h) tronquerait
+  /// l'XP de ce match (miroir local hors ligne, voir _antiAbuseFor).
+  final bool dailyCapReached;
 }
 
 /// Calcule et applique la progression (XP, rang, succès, défis) d'une partie finie.
@@ -47,10 +52,11 @@ class ProgressionService {
       xpGain: computed.xpGain,
       profile: computed.profile,
       unlockedAchievements: unlocked,
+      dailyCapReached: computed.dailyCapReached,
     );
   }
 
-  Future<({PlayerProfile profile, int xpGain})> _computeProfile(
+  Future<({PlayerProfile profile, int xpGain, bool dailyCapReached})> _computeProfile(
     MatchSnapshot snapshot,
     String playerId,
   ) async {
@@ -97,6 +103,7 @@ class ProgressionService {
     );
 
     final xpGain = XpFormula.calculateXpFromMatch(matchResult);
+    final antiAbuse = await _antiAbuseFor(xpGain);
     final profile = currentProfile ?? _emptyProfile;
     final newXp = profile.xp + xpGain;
     final newLevel = LevelManager.calculateLevelFromXp(newXp, profile.level);
@@ -144,6 +151,62 @@ class ProgressionService {
             profile.totalTiebreakVictories + (isTiebreakVictory ? 1 : 0),
       ),
       xpGain: xpGain,
+      dailyCapReached: antiAbuse.capReached,
+    );
+  }
+
+  /// Miroir local (hors ligne) du plafond serveur : rejoue les evenements
+  /// de la file des dernieres 24 h (hors is_test) pour savoir si le match
+  /// courant serait tronque par le plafond. Le serveur fait foi au retour
+  /// du reseau ; ce calcul ne sert qu'au message de l'ecran Resultat et ne
+  /// modifie pas l'XP locale affichee.
+  Future<({int creditedXp, int yieldPercent, bool capReached})> _antiAbuseFor(
+    int rawXp,
+  ) async {
+    var priorMatches = 0;
+    var xpToday = 0;
+    try {
+      final cutoff =
+          DateTime.now().toUtc().subtract(const Duration(hours: 24));
+      final events = (await _storage.loadSyncEvents())
+          .where((e) =>
+              e.payload['kind'] == 'match' &&
+              e.payload['is_test'] != true &&
+              e.createdAt.toUtc().isAfter(cutoff))
+          .toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      for (final e in events) {
+        final credit = XpAntiAbuse.creditFor(
+          rawXp: _rawXpFromPayload(e.payload),
+          priorMatchesToday: priorMatches,
+          xpCreditedToday: xpToday,
+        );
+        priorMatches++;
+        xpToday += credit.creditedXp;
+      }
+    } catch (_) {}
+    return XpAntiAbuse.creditFor(
+      rawXp: rawXp,
+      priorMatchesToday: priorMatches,
+      xpCreditedToday: xpToday,
+    );
+  }
+
+  int _rawXpFromPayload(Map<String, dynamic> payload) {
+    int asInt(Object? v) => v is num ? v.toInt() : 0;
+    return XpFormula.calculateXpFromMatch(
+      MatchResult(
+        matchType: MatchType.friendly,
+        isVictory: payload['result'] == 'win',
+        botLevel: asInt(payload['bot_level']),
+        roundsPlayed: asInt(payload['rounds']),
+        maxWordLength: asInt(payload['max_word_length']),
+        hasPenalty: payload['has_penalty'] == true,
+        isTiebreakVictory: payload['is_tiebreak_victory'] == true,
+        winStreak: asInt(payload['win_streak']),
+        isAbandon: payload['result'] == 'abandon',
+        isAgainstHuman: payload['is_against_human'] == true,
+      ),
     );
   }
 
