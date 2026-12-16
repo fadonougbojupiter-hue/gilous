@@ -219,4 +219,11 @@ Toutes ces valeurs sont isolées dans `packages/gilous_engine/lib/src/rules_conf
 - [x] Etape 3 : anti-abus XP serveur (plafond 1500 XP/24 h + rendement decroissant, commit `23b7efe`) et bareme PR/rang Option A 0/500/2000/6000/15000/35000 (commit `10d1b9d`).
 - [ ] Etape 4 : mot du jour.
 - [ ] Etape 5 : hebergement serveur.
-- Reste au proprietaire : appliquer les migrations `20261216000000_xp_anti_abus.sql` puis `20261217000000_bareme_pr_rang_option_a.sql` dans Supabase (SQL Editor ou `supabase db push`), dans cet ordre apres 20261215.
+- Migrations `20261216000000_xp_anti_abus.sql` et `20261217000000_bareme_pr_rang_option_a.sql` appliquées et vérifiées par le propriétaire le 15/12/2026 (barème Option A confirmé).
+
+## Finalisation comptes A à Z — volets A, B, C (2026-12-15)
+- [x] Volet A corrigé (commit `873abac`) : simulations de test via `apply_match_event` (`is_test = true`, aucun XP crédité), catalogue virtuel complet (thèmes/avatars/cadres/titres/effets), auto-chargement des déblocages virtuels, panneau accessible aux rôles `tester` et `admin`, migration `20261218000000_finalisation_abc.sql` (reset tester+admin) créée.
+- [x] Volet B corrigé (commit `651db7a`) : limites de lecture affichées au dashboard admin (hors ligne non compté avant première connexion ; installations ≠ comptes ≠ joueurs actifs), `last_active_at` mis à jour après inscription/connexion.
+- [x] Volet C corrigé (commit `216af99`) : `redirectTo` racine GitHub Pages (le sous-chemin `/auth/callback` répond 404, vérifié le 15/12/2026) ; flux déjà conforme par ailleurs, aucun envoi d'e-mail réel testé.
+- Tests : `flutter test` 82/82, `dart test` (`gilous_progress`) 30/30, `flutter analyze` sans nouvelle erreur (infos préexistantes uniquement). Aucun build APK/Windows lancé.
+- Reste au propriétaire : appliquer `20261218000000_finalisation_abc.sql` après 20261217, allowlister la Redirect URL racine `https://fadonougbojupiter-hue.github.io/gilous/` dans Supabase, attribuer les rôles `tester`/`admin` en SQL, configurer SMTP Brevo Free (ou accepter le mailer intégré limité) et tester le flux e-mail réel, redéployer le Web.
